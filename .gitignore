@@ -1,0 +1,16 @@
+# fichiers issues de la compilation
+*.o
+*.d
+
+# les exécutables
+client
+master
+worker
+
+# les tubes nommés
+# TODO mettez les noms que vous avez choisis
+tube1
+tube2
+
+# TODO : les fichiers issus de votre IDE
+
