@@ -25,11 +25,20 @@
 typedef struct
 {
     // communication avec le client
+    int semClients; //mutex entre clients (init 1), un seul client à la fois parle au master
+    int semSync; //init 0, le master attend que le client ait fini avant de rouvrir les tubes pour le client suivant, en résumé c'est un peu comme un feu vert
+    int fdFromClient; //tube nommé client -> master (lecture) (numéro 1 sur le schéma 3.1)
+    int fdToClient; //tube nommé master -> client (écriture) (numéro 2 sur le schéma 3.1)
+
     // données internes
+    pid_t firstWorkerPid; // pid de la racine, -1 si ensemble vide
+
     // communication avec le premier worker (double tubes)
+    int fdToFirstWorker; //master -> 1er worker, écriture : ordres envoyés à la racine
+    int fdFromFirstWorker; //1er worker -> master, lecture : résultats remontés par la racine (sum, howmany, print)
+    
     // communication en provenance de tous les workers (un seul tube en lecture)
-    //TODO
-    int dummy;  //TODO à enlever (présent pour éviter le warning)
+    int fdFromWorkers; //tube commun workers -> master, lecture : réponse du worker concerné (exist, insert, min, max)
 } Data;
 
 
