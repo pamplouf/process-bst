@@ -1,5 +1,5 @@
 /*
- * étudiants : prénom-nom1, prénom-nom2
+ * étudiants : GOUTAL Thomas, DESHORMEAUX Vivian
  */
 
 #if defined HAVE_CONFIG_H
