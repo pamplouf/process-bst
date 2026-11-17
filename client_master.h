@@ -35,12 +35,16 @@
 #define CM_PIPE_C2M  "pipe_cl2ma" //client master tube client to master
 #define CM_PIPE_M2C  "pipe_ma2cl" //client master tube master to client
 #define CM_KEY_FILE  "client_master.h" 
+#define ID_MUTCLIENTS "C"
+#define ID_SEMCLIMAS "M"
 #define CM_SEM_RIGHTS 0641 //voir rmsempipe.sh
 
 //TODO
 // Vous pouvez mettre ici des informations soit communes au client et au
 // master, soit liées aux deux :
 // . structures de données
+
+
 // . création/libération/initialisation de ressources (sémaphores, tubes, ...)
 // . communications
 //END TODO
