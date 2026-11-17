@@ -32,6 +32,11 @@
 #define CM_ANSWER_INSERT_MANY_OK     70       // pour ORDER_INSERT_MANY : insertions effectuées
 #define CM_ANSWER_PRINT_OK           80       // pour ORDER_PRINT : affichage effectué
 
+#define CM_PIPE_C2M  "pipe_cl2ma" //client master tube client to master
+#define CM_PIPE_M2C  "pipe_ma2cl" //client master tube master to client
+#define CM_KEY_FILE  "client_master.h" 
+#define CM_SEM_RIGHTS 0641 //voir rmsempipe.sh
+
 //TODO
 // Vous pouvez mettre ici des informations soit communes au client et au
 // master, soit liées aux deux :

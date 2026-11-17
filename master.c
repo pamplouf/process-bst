@@ -12,6 +12,9 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <sys/stat.h>
+#include <sys/ipc.h>
+#include <sys/sem.h>
 
 #include "utils.h"
 #include "myassert.h"
@@ -61,7 +64,16 @@ void init(Data *data)
 {
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
-    //TODO initialisation data
+    data->firstWorkerPid = -1;      // ensemble vide : pas de premier worker
+
+    // tubes anonymes : créés avec le premier worker (première insertion)
+    data->fdToFirstWorker = -1;
+    data->fdFromFirstWorker = -1;
+    data->fdFromWorkers = -1;
+
+    // tubes nommés : ouverts/fermés à chaque itération de loop()
+    data->fdFromClient = -1;
+    data->fdToClient = -1;
 }
 
 
@@ -314,14 +326,41 @@ int main(int argc, char * argv[])
 
     Data data;
 
-    //TODO
-    // - création des sémaphores
-    // - création des tubes nommés
-    //END TODO
+    int ret;
+
+    // sémaphore 1 : mutex entre clients (initialisé à 1)
+    key_t key = ftok(CM_KEY_FILE, 'C'); //fabriquer une clé (c=clients)
+    myassert(key != -1, "ftok");
+    data.semClients = semget(key, 1, IPC_CREAT | IPC_EXCL | CM_SEM_RIGHTS); //création du sémaphore
+    myassert(data.semClients != -1, "semget clients");
+    ret = semctl(data.semClients, 0, SETVAL, 1); //lui donner sa valeur de départ
+    myassert(ret != -1, "semctl clients");
+
+    // sémaphore 2 : synchro fin de client (initialisé à 0)
+    key = ftok(CM_KEY_FILE, 'S');
+    myassert(key != -1, "ftok");
+    data.semSync = semget(key, 1, IPC_CREAT | IPC_EXCL | CM_SEM_RIGHTS);
+    myassert(data.semSync != -1, "semget sync");
+    ret = semctl(data.semSync, 0, SETVAL, 0); 
+    myassert(ret != -1, "semctl sync");
+
+    // tubes nommés
+    ret = mkfifo(CM_PIPE_C2M, 0600);
+    myassert(ret != -1, "mkfifo c2m");
+    ret = mkfifo(CM_PIPE_M2C, 0600);
+    myassert(ret != -1, "mkfifo m2c");
 
     loop(&data);
 
-    //TODO destruction des tubes nommés, des sémaphores, ...
+    // destruction des ressources
+    ret = unlink(CM_PIPE_C2M);
+    myassert(ret != -1, "unlink c2m");
+    ret = unlink(CM_PIPE_M2C);
+    myassert(ret != -1, "unlink m2c");
+    ret = semctl(data.semClients, -1, IPC_RMID);
+    myassert(ret != -1, "semctl rm clients");
+    ret = semctl(data.semSync, -1, IPC_RMID);
+    myassert(ret != -1, "semctl rm sync");
 
     TRACE0("[master] terminaison\n");
     return EXIT_SUCCESS;
