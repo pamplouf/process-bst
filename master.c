@@ -74,7 +74,6 @@ void init(Data *data)
     // tubes nommés : ouverts/fermés à chaque itération de loop()
     data->fdFromClient = -1;
     data->fdToClient = -1;
-
 }
 
 
@@ -224,7 +223,7 @@ void orderInsertMany(Data *data)
     TRACE0("[master] ordre insertion tableau\n");
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
-    //TODOsemId
+    //TODO
     // - recevoir le tableau d'éléments à insérer en provenance du client
     // - pour chaque élément du tableau
     //       . l'insérer selon l'algo vu dans orderInsert (penser à factoriser le code)
@@ -257,18 +256,12 @@ void orderPrint(Data *data)
 void loop(Data *data)
 {
     bool end = false;
-    int ret;
 
     init(data);
 
     while (! end)
     {
         //TODO ouverture des tubes avec le client (cf. explications dans client.c)
-        data->fdToClient = open(CM_PIPE_M2C, O_WRONLY);
-        myassert(data->fdToClient != -1, "open M2C pipe");
-        data->fdFromClient = open(CM_PIPE_C2M, O_RDONLY);
-        myassert(data->fdFromClient != -1, "open C2M pipe");
-
 
         int order = CM_ORDER_STOP;   //TODO pour que ça ne boucle pas, mais recevoir l'ordre du client
         switch(order)
@@ -308,16 +301,9 @@ void loop(Data *data)
         }
 
         //TODO fermer les tubes nommés
-        ret = close(data->fdToClient);
-        myassert(ret != -1, "close M2C pipe");
-        ret = close(data->fdFromClient);
-        myassert(ret != -1, "close C2M pipe");    
         //     il est important d'ouvrir et fermer les tubes nommés à chaque itération
-        //     voyez-vous pourquoi ? 
+        //     voyez-vous pourquoi ?
         //TODO attendre ordre du client avant de continuer (sémaphore pour une précédence)
-        struct sembuf operation = {0, -1, 0};
-        ret = semop(data->semSync, &operation, 1);
-        myassert(ret != -1, "erreur 'prendre' sémaphore");
 
         TRACE0("[master] fin ordre\n");
     }
@@ -343,7 +329,7 @@ int main(int argc, char * argv[])
     int ret;
 
     // sémaphore 1 : mutex entre clients (initialisé à 1)
-    key_t key = ftok(CM_KEY_FILE, ID_MUTCLIENTS); //fabriquer une clé (c=clients)
+    key_t key = ftok(CM_KEY_FILE, 'C'); //fabriquer une clé (c=clients)
     myassert(key != -1, "ftok");
     data.semClients = semget(key, 1, IPC_CREAT | IPC_EXCL | CM_SEM_RIGHTS); //création du sémaphore
     myassert(data.semClients != -1, "semget clients");
@@ -351,7 +337,7 @@ int main(int argc, char * argv[])
     myassert(ret != -1, "semctl clients");
 
     // sémaphore 2 : synchro fin de client (initialisé à 0)
-    key = ftok(CM_KEY_FILE, ID_SEMCLIMAS);
+    key = ftok(CM_KEY_FILE, 'S');
     myassert(key != -1, "ftok");
     data.semSync = semget(key, 1, IPC_CREAT | IPC_EXCL | CM_SEM_RIGHTS);
     myassert(data.semSync != -1, "semget sync");
@@ -363,8 +349,6 @@ int main(int argc, char * argv[])
     myassert(ret != -1, "mkfifo c2m");
     ret = mkfifo(CM_PIPE_M2C, 0600);
     myassert(ret != -1, "mkfifo m2c");
-
-    init(&data);
 
     loop(&data);
 
