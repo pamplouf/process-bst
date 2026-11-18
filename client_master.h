@@ -36,7 +36,7 @@
 #define CM_PIPE_M2C  "pipe_ma2cl" //client master tube master to client
 #define CM_KEY_FILE  "client_master.h" 
 #define ID_MUTCLIENTS "C"
-#define ID_SEMCLIMAS "M"
+#define ID_SEMSYNC "M"
 #define CM_SEM_RIGHTS 0641 //voir rmsempipe.sh
 
 //TODO

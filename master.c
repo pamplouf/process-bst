@@ -315,9 +315,9 @@ void loop(Data *data)
         //     il est important d'ouvrir et fermer les tubes nommés à chaque itération
         //     voyez-vous pourquoi ? 
         //TODO attendre ordre du client avant de continuer (sémaphore pour une précédence)
-        struct sembuf operation = {0, -1, 0};
-        ret = semop(data->semSync, &operation, 1);
-        myassert(ret != -1, "erreur 'prendre' sémaphore");
+        struct sembuf semSyncGet = {0, -1, 0};
+        ret = semop(data->semSync, &semSyncGet, 1);
+        myassert(ret != -1, "get sync sem");
 
         TRACE0("[master] fin ordre\n");
     }
@@ -343,7 +343,7 @@ int main(int argc, char * argv[])
     int ret;
 
     // sémaphore 1 : mutex entre clients (initialisé à 1)
-    key_t key = ftok(CM_KEY_FILE, ID_MUTCLIENTS); //fabriquer une clé (c=clients)
+    key_t key = ftok(CM_KEY_FILE, ID_MUTCLIENTS); //fabriquer une clé
     myassert(key != -1, "ftok");
     data.semClients = semget(key, 1, IPC_CREAT | IPC_EXCL | CM_SEM_RIGHTS); //création du sémaphore
     myassert(data.semClients != -1, "semget clients");
@@ -351,7 +351,7 @@ int main(int argc, char * argv[])
     myassert(ret != -1, "semctl clients");
 
     // sémaphore 2 : synchro fin de client (initialisé à 0)
-    key = ftok(CM_KEY_FILE, ID_SEMCLIMAS);
+    key = ftok(CM_KEY_FILE, ID_SEMSYNC);
     myassert(key != -1, "ftok");
     data.semSync = semget(key, 1, IPC_CREAT | IPC_EXCL | CM_SEM_RIGHTS);
     myassert(data.semSync != -1, "semget sync");

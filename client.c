@@ -45,6 +45,11 @@
 typedef struct {
     // communication avec le master
     //TODO
+    int mutClients; //mutex entre clients
+    int semSync; //semaphore fin de communication master
+    int fdFromMaster; //tube venant du master (lecture)
+    int fdToMaster; //tube allant vers le master (ecriture)
+
     // infos pour le travail à faire (récupérées sur la ligne de commande)
     int order;     // ordre de l'utilisateur (cf. CM_ORDER_* dans client_master.h)
     float elt;     // pour CM_ORDER_EXIST, CM_ORDER_INSERT, CM_ORDER_LOCAL
@@ -264,6 +269,35 @@ void receiveAnswer(const Data *data)
     //END TODO
 }
 
+void clientSetup(Data *data){
+    int ret;
+    key_t key;
+
+    //attente mutex entre clients (avant de recuperer autres semaphores/pipes)
+    key = ftok(CM_KEY_FILE, ID_MUTCLIENTS); 
+    myassert(key != -1, "ftok");
+    Data.mutClients = semget(key, 1, 0); 
+    myassert(data.semClients != -1, "semget clients");
+
+    //Recuperation mutex pour entrer en SC
+    struct sembuf mutGet = {0, -1, 0};
+    ret = semop(data->mutClients, &mutGet, 1);
+    myassert(ret != -1, "get clients mutex");
+
+    //initialisation champs Data
+    //recup semaphore de sync
+    key = ftok(CM_KEY_FILE, ID_SEMSYNC);
+    myassert(key != -1, "ftok");
+    data.semSync = semget(key, 1, 0);
+    myassert(data.semSync != -1, "semget sync");
+
+    //ouverture tubes
+    data.fdFromMaster = open(CM_PIPE_M2C, O_RDONLY);
+    myassert(data.fdFromMaster != -1, "open M2C pipe");
+    data.fdToMaster = open(CM_PIPE_C2M, O_WRONLY);
+    myassert(data.fdToMaster != -1, "open C2M pipe");
+}
+
 
 /************************************************************************
  * Fonction principale
@@ -277,13 +311,17 @@ int main(int argc, char * argv[])
         lauchThreads(&data);
     else
     {
+
         //TODO
         // - entrer en section critique :
         //       . pour empêcher que 2 clients communiquent simultanément
-        //       . le mutex est déjà créé par le master
+        //       . le mutex est déjà créé par le master 
         // - ouvrir les tubes nommés (ils sont déjà créés par le master)
         //       . les ouvertures sont bloquantes, il faut s'assurer que
         //         le master ouvre les tubes dans le même ordre
+
+        clientSetup(&data);
+
         //END TODO
 
         sendData(&data);
@@ -299,6 +337,7 @@ int main(int argc, char * argv[])
         //
         // N'hésitez pas à faire des fonctions annexes ; si la fonction main
         // ne dépassait pas une trentaine de lignes, ce serait bien.
+
     }
     
     return EXIT_SUCCESS;
