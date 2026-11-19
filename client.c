@@ -278,24 +278,29 @@ void clientSetup(Data *data){
     key_t key;
 
     //attente mutex entre clients (avant de recuperer autres semaphores/pipes)
+    TRACE0("[client] recuperation mut clients\n");
     key = ftok(CM_KEY_FILE, ID_MUTCLIENTS); 
     myassert(key != -1, "ftok");
     data->mutClients = semget(key, 1, 0); 
     myassert(data->mutClients != -1, "semget clients");
 
+    
     //Recuperation mutex pour entrer en SC
     struct sembuf mutGet = {0, -1, 0};
     ret = semop(data->mutClients, &mutGet, 1);
     myassert(ret != -1, "get clients mutex");
+    TRACE0("[client] entrée en SC\n");
 
     //initialisation champs Data
     //recup semaphore de sync
+    TRACE0("[client] récuperation sem de sync\n");
     key = ftok(CM_KEY_FILE, ID_SEMSYNC);
     myassert(key != -1, "ftok");
     data->semSync = semget(key, 1, 0);
     myassert(data->semSync != -1, "semget sync");
 
     //ouverture tubes
+    TRACE0("[client] ouverture tubes\n");
     data->fdFromMaster = open(CM_PIPE_M2C, O_RDONLY);
     myassert(data->fdFromMaster != -1, "open M2C pipe");
     data->fdToMaster = open(CM_PIPE_C2M, O_WRONLY);
@@ -306,23 +311,23 @@ void clientClean(Data *data){
     int ret;
 
     //ordre au master de s'arreter
+    TRACE0("[client] ordre arret master\n");
     struct sembuf semSyncGive = {0, +1, 0};
     ret = semop(data->semSync, &semSyncGive, 1);
     myassert(ret != -1, "get sync sem");
 
     //fermeture des tubes
+    TRACE0("[client] fermeture des tubes\n");
     ret = close(data->fdFromMaster);
     myassert(ret != -1, "close M2C pipe");
     ret = close(data->fdToMaster);
     myassert(ret != -1, "close C2M pipe");  
 
     //sortie sec critique
+    TRACE0("[client] sortie de SC\n");
     struct sembuf mutGive = {0, +1, 0};
     ret = semop(data->mutClients, &mutGive, 1);
     myassert(ret != -1, "release clients mutex");
-
-    
-
 }
 
 
@@ -353,6 +358,8 @@ int main(int argc, char * argv[])
 
         sendData(&data);
         receiveAnswer(&data);
+
+        sleep(5);
 
         //TODO
         // - sortir de la section critique
