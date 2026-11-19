@@ -9,11 +9,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include <unistd.h>
 #include <string.h>
 #include <math.h>
 #include <pthread.h>
+#include <fcntl.h>
 #include <sys/types.h>
-#include <unistd.h>
+#include <sys/ipc.h>
+#include <sys/stat.h>
+#include <sys/sem.h>
 
 #include "utils.h"
 #include "myassert.h"
@@ -276,8 +280,8 @@ void clientSetup(Data *data){
     //attente mutex entre clients (avant de recuperer autres semaphores/pipes)
     key = ftok(CM_KEY_FILE, ID_MUTCLIENTS); 
     myassert(key != -1, "ftok");
-    Data.mutClients = semget(key, 1, 0); 
-    myassert(data.semClients != -1, "semget clients");
+    data->mutClients = semget(key, 1, 0); 
+    myassert(data->mutClients != -1, "semget clients");
 
     //Recuperation mutex pour entrer en SC
     struct sembuf mutGet = {0, -1, 0};
@@ -288,14 +292,37 @@ void clientSetup(Data *data){
     //recup semaphore de sync
     key = ftok(CM_KEY_FILE, ID_SEMSYNC);
     myassert(key != -1, "ftok");
-    data.semSync = semget(key, 1, 0);
-    myassert(data.semSync != -1, "semget sync");
+    data->semSync = semget(key, 1, 0);
+    myassert(data->semSync != -1, "semget sync");
 
     //ouverture tubes
-    data.fdFromMaster = open(CM_PIPE_M2C, O_RDONLY);
-    myassert(data.fdFromMaster != -1, "open M2C pipe");
-    data.fdToMaster = open(CM_PIPE_C2M, O_WRONLY);
-    myassert(data.fdToMaster != -1, "open C2M pipe");
+    data->fdFromMaster = open(CM_PIPE_M2C, O_RDONLY);
+    myassert(data->fdFromMaster != -1, "open M2C pipe");
+    data->fdToMaster = open(CM_PIPE_C2M, O_WRONLY);
+    myassert(data->fdToMaster != -1, "open C2M pipe");
+}
+
+void clientClean(Data *data){
+    int ret;
+
+    //ordre au master de s'arreter
+    struct sembuf semSyncGive = {0, +1, 0};
+    ret = semop(data->semSync, &semSyncGive, 1);
+    myassert(ret != -1, "get sync sem");
+
+    //fermeture des tubes
+    ret = close(data->fdFromMaster);
+    myassert(ret != -1, "close M2C pipe");
+    ret = close(data->fdToMaster);
+    myassert(ret != -1, "close C2M pipe");  
+
+    //sortie sec critique
+    struct sembuf mutGive = {0, +1, 0};
+    ret = semop(data->mutClients, &mutGive, 1);
+    myassert(ret != -1, "release clients mutex");
+
+    
+
 }
 
 
@@ -337,6 +364,8 @@ int main(int argc, char * argv[])
         //
         // N'hésitez pas à faire des fonctions annexes ; si la fonction main
         // ne dépassait pas une trentaine de lignes, ce serait bien.
+
+        clientClean(&data);
 
     }
     
