@@ -251,12 +251,40 @@ void lauchThreads(const Data *data)
 // envoi des données au master
 void sendData(const Data *data)
 {
-    myassert(data != NULL, "pb !");   //TODO à enlever (présent pour éviter le warning)
+    int ret;
 
     //TODO
     // - envoi de l'ordre au master (cf. CM_ORDER_* dans client_master.h)
     // - envoi des paramètres supplémentaires au master (pour CM_ORDER_EXIST,
     //   CM_ORDER_INSERT et CM_ORDER_INSERT_MANY)
+    if(data->order == CM_ORDER_LOCAL){ //cette instruction concerne pas le master (voir client bis sujet)
+        return;
+    }
+    else{
+        ret = write(data->fdToMaster, &data->order, sizeof(int)); //dans tous les autres cas on envoie l'ordre au master
+        myassert(ret != -1, "write order");
+    
+        switch (data->order)
+        {
+        //ces 2 ordres envoient un elements a la suite de l'ordre
+        case CM_ORDER_EXIST: 
+        case CM_ORDER_INSERT:
+            ret = write(data->fdToMaster, &data->elt, sizeof(float));
+            myassert(ret != -1, "write elt");
+            break;
+        //cet ordre envoie 3 valeurs a sa suite
+        case CM_ORDER_INSERT_MANY:
+            ret = write(data->fdToMaster, &data->nb, sizeof(float));
+            myassert(ret != -1, "write nb");
+            ret = write(data->fdToMaster, &data->min, sizeof(float));
+            myassert(ret != -1, "write min");
+            ret = write(data->fdToMaster, &data->max, sizeof(float));
+            myassert(ret != -1, "write max");
+            break;
+        default:
+            break;
+        }
+    }
     //END TODO
 }
 
@@ -264,6 +292,7 @@ void sendData(const Data *data)
 void receiveAnswer(const Data *data)
 {
     myassert(data != NULL, "pb !");   //TODO à enlever (présent pour éviter le warning)
+    int ret;
 
     //TODO
     // - récupération de l'accusé de réception du master (cf. CM_ANSWER_* dans client_master.h)
@@ -271,6 +300,7 @@ void receiveAnswer(const Data *data)
     //      . récupération de données supplémentaires du master si nécessaire
     // - affichage du résultat
     //END TODO
+
 }
 
 void clientSetup(Data *data){
