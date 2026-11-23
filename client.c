@@ -291,16 +291,89 @@ void sendData(const Data *data)
 // attente de la réponse du master
 void receiveAnswer(const Data *data)
 {
-    myassert(data != NULL, "pb !");   //TODO à enlever (présent pour éviter le warning)
     int ret;
+    int orderResult;
 
     //TODO
     // - récupération de l'accusé de réception du master (cf. CM_ANSWER_* dans client_master.h)
     // - selon l'ordre et l'accusé de réception :
     //      . récupération de données supplémentaires du master si nécessaire
     // - affichage du résultat
-    //END TODO
+    ret = read(data->fdFromMaster, &orderResult, sizeof(int));
+    myassert(ret == sizeof(int), "read orderResult");
 
+    switch (orderResult)
+    {
+    case CM_ANSWER_STOP_OK:
+        printf("Master successfully stopped\n");
+        break;
+    case CM_ANSWER_HOW_MANY_OK:{ //les accolades servent a rendre locales les variables déclarées
+        int distinctElems, elems;
+
+        //le master doit d'abord envoyer nb elements distincts, puis nb total elements
+        ret = read(data->fdFromMaster, &distinctElems, sizeof(int));
+        myassert(ret == sizeof(int), "read distinctElems");
+        ret = read(data->fdFromMaster, &elems, sizeof(int));
+        myassert(ret == sizeof(int), "read elems");
+
+        printf("There are %d distinct elements and %d total elements\n", distinctElems, elems);
+        break;
+    }
+    case CM_ANSWER_MINIMUM_OK:{
+        float min,
+
+        ret = read(data->fdFromMaster, &min, sizeof(float));
+        myassert(ret == sizeof(float), "read min");
+
+        printf("The minimum is : %f\n", min);
+        break;
+    }
+    case CM_ANSWER_MINIMUM_EMPTY:
+        printf("Couldn't get minimum, the tree is empty\n");
+        break;
+    case CM_ANSWER_MAXIMUM_OK:{
+        float max,
+
+        ret = read(data->fdFromMaster, &max, sizeof(float));
+        myassert(ret == sizeof(float), "read max");
+
+        printf("The maximum is : %d\n", max);
+        break;
+    }
+    case CM_ANSWER_MAXIMUM_EMPTY:
+        printf("Couldn't get maximum, the tree is empty\n");
+        break;     
+    case CM_ANSWER_EXIST_YES:{
+        int occ;
+
+        ret = read(data->fdFromMaster, &occ, sizeof(int));
+        myassert(ret == sizeof(int), "read occ");
+
+        printf("The element %f exists, with %d occurences\n", data->elt, occ);
+        break;
+    }
+    case CM_ANSWER_EXIST_NO:
+        printf("The element %f does not exist\n", data->elt);
+        break;
+    case CM_ANSWER_SUM_OK:{
+        float sum;
+
+        ret = read(data->fdFromMaster, &sum, sizeof(float));
+        myassert(ret == sizeof(float), "read sum");
+
+        printf("The sum of all elements equals to :\n", sum);
+        break;
+    }
+    case CM_ANSWER_INSERT_OK:
+        printf("Element %f successfully added\n", data->elt);
+        break;
+    case CM_ANSWER_INSERT_MANY_OK:
+        printf("%d random elements between %f and %f successfully added\n", data->nb, data->min, data->max);
+    default: //pour print_ok les workers s'occupent deja d'afficher le resultat donc on fait rien
+        break;
+    }
+
+    //END TODO
 }
 
 void clientSetup(Data *data){
