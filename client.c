@@ -261,7 +261,7 @@ void sendData(const Data *data)
     else{
         // - envoi de l'ordre au master (cf. CM_ORDER_* dans client_master.h)
         ret = write(data->fdToMaster, &data->order, sizeof(int)); //dans tous les autres cas on envoie l'ordre au master
-        myassert(ret != -1, "write order");
+        myassert(ret == sizeof(int), "write order");
     
         // - envoi des paramètres supplémentaires au master (pour CM_ORDER_EXIST,
         //   CM_ORDER_INSERT et CM_ORDER_INSERT_MANY)
@@ -271,17 +271,23 @@ void sendData(const Data *data)
         case CM_ORDER_EXIST: 
         case CM_ORDER_INSERT:
             ret = write(data->fdToMaster, &data->elt, sizeof(float));
-            myassert(ret != -1, "write elt");
+            myassert(ret != -1, "write elt insert");
             break;
         //cet ordre envoie 3 valeurs a sa suite
-        case CM_ORDER_INSERT_MANY:
-            ret = write(data->fdToMaster, &data->nb, sizeof(float));
-            myassert(ret != -1, "write nb");
-            ret = write(data->fdToMaster, &data->min, sizeof(float));
-            myassert(ret != -1, "write min");
-            ret = write(data->fdToMaster, &data->max, sizeof(float));
-            myassert(ret != -1, "write max");
+        case CM_ORDER_INSERT_MANY:{
+            float randomFloat;
+
+            ret = write(data->fdToMaster, &data->nb, sizeof(int));
+            myassert(ret == sizeof(int), "write nb elem insert");
+            
+            for(int i=0; i<data->nb; i++){
+                randomFloat = fmod(data->min + (float)rand(), data->max); //nombre random entre min et max
+
+                ret = write(data->fdToMaster, &randomFloat, sizeof(float));
+                myassert(ret = sizeof(float), "write rand elem insert");
+            }
             break;
+        }
         default:
             break;
         }
