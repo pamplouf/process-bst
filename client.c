@@ -254,16 +254,17 @@ void sendData(const Data *data)
     int ret;
 
     //TODO
-    // - envoi de l'ordre au master (cf. CM_ORDER_* dans client_master.h)
-    // - envoi des paramètres supplémentaires au master (pour CM_ORDER_EXIST,
-    //   CM_ORDER_INSERT et CM_ORDER_INSERT_MANY)
+ 
     if(data->order == CM_ORDER_LOCAL){ //cette instruction concerne pas le master (voir client bis sujet)
         return;
     }
     else{
+        // - envoi de l'ordre au master (cf. CM_ORDER_* dans client_master.h)
         ret = write(data->fdToMaster, &data->order, sizeof(int)); //dans tous les autres cas on envoie l'ordre au master
         myassert(ret != -1, "write order");
     
+        // - envoi des paramètres supplémentaires au master (pour CM_ORDER_EXIST,
+        //   CM_ORDER_INSERT et CM_ORDER_INSERT_MANY)
         switch (data->order)
         {
         //ces 2 ordres envoient un elements a la suite de l'ordre
@@ -296,12 +297,12 @@ void receiveAnswer(const Data *data)
 
     //TODO
     // - récupération de l'accusé de réception du master (cf. CM_ANSWER_* dans client_master.h)
-    // - selon l'ordre et l'accusé de réception :
-    //      . récupération de données supplémentaires du master si nécessaire
-    // - affichage du résultat
     ret = read(data->fdFromMaster, &orderResult, sizeof(int));
     myassert(ret == sizeof(int), "read orderResult");
 
+    // - selon l'ordre et l'accusé de réception :
+    //      . récupération de données supplémentaires du master si nécessaire
+    // - affichage du résultat
     switch (orderResult)
     {
     case CM_ANSWER_STOP_OK:
@@ -337,7 +338,7 @@ void receiveAnswer(const Data *data)
         ret = read(data->fdFromMaster, &max, sizeof(float));
         myassert(ret == sizeof(float), "read max");
 
-        printf("The maximum is : %d\n", max);
+        printf("The maximum is : %f\n", max);
         break;
     }
     case CM_ANSWER_MAXIMUM_EMPTY:
@@ -361,7 +362,7 @@ void receiveAnswer(const Data *data)
         ret = read(data->fdFromMaster, &sum, sizeof(float));
         myassert(ret == sizeof(float), "read sum");
 
-        printf("The sum of all elements equals to :\n", sum);
+        printf("The sum of all elements equals to : %f\n", sum);
         break;
     }
     case CM_ANSWER_INSERT_OK:
