@@ -435,17 +435,10 @@ void clientClean(Data *data){
     myassert(ret != -1, "close C2M pipe");  
 
     //sortie sec critique
-    //on ne fait pas de sortie de SC si on demande au master d'arreter
-    //pour eviter qu'un autre client ouvre les tubes avant qu'ils
-    //soient supprimes
-    //je fais ça car le mutex est supprime a la fin du master de toute façon
-    if(data->order != CM_ORDER_STOP){
-        TRACE0("[client] sortie de SC\n");
-        struct sembuf mutGive = {0, +1, 0};
-        ret = semop(data->mutClients, &mutGive, 1);
-        myassert(ret != -1, "release clients mutex");
-
-    }
+    TRACE0("[client] sortie de SC\n");
+    struct sembuf mutGive = {0, +1, 0};
+    ret = semop(data->mutClients, &mutGive, 1);
+    myassert(ret != -1, "release clients mutex");
 }
 
 
