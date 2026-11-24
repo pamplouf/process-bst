@@ -282,7 +282,7 @@ void sendData(const Data *data)
             myassert(ret == sizeof(int), "write nb elem insert");
             
             for(int i=0; i<data->nb; i++){
-                randomFloat = fmod(data->min + (float)rand(), data->max); //nombre random entre min et max
+                randomFloat = ut_getAleaFloat(data->min, data->max, 0); // [min,max[, sans décimale
 
                 ret = write(data->fdToMaster, &randomFloat, sizeof(float));
                 myassert(ret == sizeof(float), "write rand elem insert");
@@ -328,7 +328,7 @@ void receiveAnswer(const Data *data)
         break;
     }
     case CM_ANSWER_MINIMUM_OK:{
-        float min,
+        float min;
 
         ret = read(data->fdFromMaster, &min, sizeof(float));
         myassert(ret == sizeof(float), "read min");
@@ -340,7 +340,7 @@ void receiveAnswer(const Data *data)
         printf("Couldn't get minimum, the tree is empty\n");
         break;
     case CM_ANSWER_MAXIMUM_OK:{
-        float max,
+        float max;
 
         ret = read(data->fdFromMaster, &max, sizeof(float));
         myassert(ret == sizeof(float), "read max");
@@ -377,6 +377,7 @@ void receiveAnswer(const Data *data)
         break;
     case CM_ANSWER_INSERT_MANY_OK:
         printf("%d random elements between %f and %f successfully added\n", data->nb, data->min, data->max);
+        break;
     default: //pour print_ok les workers s'occupent deja d'afficher le resultat donc on fait rien
         break;
     }
@@ -421,24 +422,24 @@ void clientSetup(Data *data){
 void clientClean(Data *data){
     int ret;
 
-    //ordre au master de s'arreter
-    TRACE0("[client] ordre fermeture tubes master\n");
-    struct sembuf semSyncGive = {0, +1, 0};
-    ret = semop(data->semSync, &semSyncGive, 1);
-    myassert(ret != -1, "get sync sem");
-
-    //fermeture des tubes
+    //fermeture des tubes (avant de débloquer le master, sinon il peut rouvrir les tubes pendant qu'on les tient encore et lire 0 octet)
     TRACE0("[client] fermeture des tubes\n");
     ret = close(data->fdFromMaster);
     myassert(ret != -1, "close M2C pipe");
     ret = close(data->fdToMaster);
-    myassert(ret != -1, "close C2M pipe");  
+    myassert(ret != -1, "close C2M pipe");
 
     //sortie sec critique
     TRACE0("[client] sortie de SC\n");
     struct sembuf mutGive = {0, +1, 0};
     ret = semop(data->mutClients, &mutGive, 1);
     myassert(ret != -1, "release clients mutex");
+
+    //déblocage du master (dernier point, hors section critique)
+    TRACE0("[client] déblocage du master\n");
+    struct sembuf semSyncGive = {0, +1, 0};
+    ret = semop(data->semSync, &semSyncGive, 1);
+    myassert(ret != -1, "give sync sem");
 }
 
 
