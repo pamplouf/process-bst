@@ -96,7 +96,7 @@ void orderStop(Data *data)
     // - attendre sa fin
     // - envoyer l'accusé de réception au client (cf. client_master.h)
     ret = write(data->fdToClient, &orderRet, sizeof(int));
-    myassert(ret = sizeof(int), "write anwser stop");
+    myassert(ret == sizeof(int), "write anwser stop");
 
     //END TODO
 }
@@ -125,11 +125,11 @@ void orderHowMany(Data *data)
     // - envoyer l'accusé de réception au client (cf. client_master.h)
     // - envoyer les résultats au client
     ret = write(data->fdToClient, &orderRet, sizeof(int));
-    myassert(ret = sizeof(int), "write anwser how many");
+    myassert(ret == sizeof(int), "write anwser how many");
     ret = write(data->fdToClient, &distinctElems, sizeof(int));
-    myassert(ret = sizeof(int), "write dist elems");
+    myassert(ret == sizeof(int), "write dist elems");
     ret = write(data->fdToClient, &elems, sizeof(int));
-    myassert(ret = sizeof(int), "write total elems");
+    myassert(ret == sizeof(int), "write total elems");
 
     //END TODO
 }
@@ -159,9 +159,9 @@ void orderMinimum(Data *data)
     //       . envoyer l'accusé de réception au client (cf. client_master.h)
     //       . envoyer le résultat au client
     ret = write(data->fdToClient, &orderRet, sizeof(int));
-    myassert(ret = sizeof(int), "write anwser min");
+    myassert(ret == sizeof(int), "write anwser min");
     ret = write(data->fdToClient, &min, sizeof(float));
-    myassert(ret = sizeof(float), "write min elems");
+    myassert(ret == sizeof(float), "write min elems");
     //END TODO
 }
 
@@ -184,9 +184,9 @@ void orderMaximum(Data *data)
     // cf. explications pour le minimum
 
     ret = write(data->fdToClient, &orderRet, sizeof(int));
-    myassert(ret = sizeof(int), "write anwser max");
+    myassert(ret == sizeof(int), "write anwser max");
     ret = write(data->fdToClient, &max, sizeof(float));
-    myassert(ret = sizeof(float), "write max elem");
+    myassert(ret == sizeof(float), "write max elem");
     //END TODO
 }
 
@@ -205,7 +205,7 @@ void orderExist(Data *data)
 
     // - recevoir l'élément à tester en provenance du client
     ret = read(data->fdFromClient, &elem, sizeof(float));
-    myassert(ret = sizeof(float), "read elems exists client");
+    myassert(ret == sizeof(float), "read elems exists client");
 
     //def valeurs en brut pour l'exemple
     orderRet = CM_ANSWER_EXIST_YES;
@@ -275,7 +275,7 @@ void orderInsert(Data *data)
 
     // - recevoir l'élément à insérer en provenance du client
     ret = read(data->fdToClient, &elem, sizeof(float));
-    myassert(ret = sizeof(float), "write insert elems client");
+    myassert(ret == sizeof(float), "write insert elems client");
 
     //def valeurs en brut pour l'exemple
     orderRet = CM_ANSWER_INSERT_OK;
@@ -307,13 +307,13 @@ void orderInsertMany(Data *data)
 
     // - recevoir le tableau d'éléments à insérer en provenance du client
     ret = read(data->fdToClient, &nb_elem, sizeof(float));
-    myassert(ret = sizeof(float), "read nb elems insert many");
+    myassert(ret == sizeof(float), "read nb elems insert many");
     elems = malloc(nb_elem*sizeof(float));
     myassert(elems != NULL, "alloc elem tab");
 
     for(int i=0; i<nb_elem; i++){
         ret = read(data->fdToClient, &elems[i], sizeof(float));
-        myassert(ret = sizeof(float), "read elem insert many");
+        myassert(ret == sizeof(float), "read elem insert many");
     }
 
     orderRet = CM_ANSWER_INSERT_MANY_OK;
