@@ -272,7 +272,7 @@ void sendData(const Data *data)
         case CM_ORDER_EXIST: 
         case CM_ORDER_INSERT:
             ret = write(data->fdToMaster, &data->elt, sizeof(float));
-            myassert(ret != -1, "write elt insert");
+            myassert(ret == sizeof(float), "write elt insert");
             break;
         //cet ordre envoie 3 valeurs a sa suite
         case CM_ORDER_INSERT_MANY:{
@@ -285,7 +285,7 @@ void sendData(const Data *data)
                 randomFloat = fmod(data->min + (float)rand(), data->max); //nombre random entre min et max
 
                 ret = write(data->fdToMaster, &randomFloat, sizeof(float));
-                myassert(ret = sizeof(float), "write rand elem insert");
+                myassert(ret == sizeof(float), "write rand elem insert");
             }
             break;
         }

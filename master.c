@@ -201,7 +201,8 @@ void orderExist(Data *data)
 
     //TODO
     int ret, orderRet;
-    int elem, occ;
+    float elem;
+    int occ;
 
     // - recevoir l'élément à tester en provenance du client
     ret = read(data->fdFromClient, &elem, sizeof(float));
@@ -271,10 +272,10 @@ void orderInsert(Data *data)
 
     //TODO
     int ret, orderRet;
-    int elem;
+    float elem;
 
     // - recevoir l'élément à insérer en provenance du client
-    ret = read(data->fdToClient, &elem, sizeof(float));
+    ret = read(data->fdFromClient, &elem, sizeof(float));
     myassert(ret == sizeof(float), "write insert elems client");
 
     //def valeurs en brut pour l'exemple
@@ -306,13 +307,13 @@ void orderInsertMany(Data *data)
     float *elems;
 
     // - recevoir le tableau d'éléments à insérer en provenance du client
-    ret = read(data->fdToClient, &nb_elem, sizeof(float));
-    myassert(ret == sizeof(float), "read nb elems insert many");
+    ret = read(data->fdFromClient, &nb_elem, sizeof(int));
+    myassert(ret == sizeof(int), "read nb elems insert many");
     elems = malloc(nb_elem*sizeof(float));
     myassert(elems != NULL, "alloc elem tab");
 
     for(int i=0; i<nb_elem; i++){
-        ret = read(data->fdToClient, &elems[i], sizeof(float));
+        ret = read(data->fdFromClient, &elems[i], sizeof(float));
         myassert(ret == sizeof(float), "read elem insert many");
     }
 
