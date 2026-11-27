@@ -24,12 +24,20 @@
  ************************************************************************/
 typedef struct
 {
-    // données internes (valeur de l'élément, cardinalité)
-    // communication avec le père (2 tubes) et avec le master (1 tube en écriture)
-    // communication avec le fils gauche s'il existe (2 tubes)
-    // communication avec le fils droit s'il existe (2 tubes)
-    //TODO
-    int dummy;  //TODO à enlever (présent pour éviter le warning)
+    //les données, dans le schéma du sujet, «W 40 (3)» correspond à elt = 40 et card = 3
+    float elt; //l'élément dont je suis responsable
+    int card; // combien de fois il est présent
+
+    //descripteurs de fichier
+    int fdIn; // je lis les ordres de mon père ici
+    int fdOut; // je réponds à mon père ici
+    int fdToMaster; // tube commun vers le master
+
+    //serviront quand le worker aura des fils
+    pid_t pidLeft; // -1 = pas de fils gauche
+    int fdToLeft, fdFromLeft;
+    pid_t pidRight; // -1 = pas de fils droit
+    int fdToRight, fdFromRight;
 } Data;
 
 
@@ -55,15 +63,13 @@ static void parseArgs(int argc, char * argv[], Data *data)
     if (argc != 5)
         usage(argv[0], "Nombre d'arguments incorrect");
 
-    //TODO initialisation data
-    
-    //TODO (à enlever) il faut remplir la structure data dans le code ci-dessus
-    float elt = strtof(argv[1], NULL);
-    int fdIn = strtol(argv[2], NULL, 10);
-    int fdOut = strtol(argv[3], NULL, 10);
-    int fdToMaster = strtol(argv[4], NULL, 10);
-    printf("%g %d %d %d\n", elt, fdIn, fdOut, fdToMaster);
-    //END TODO
+    //exemple avec ./worker 5.5 7 10 6
+    data->elt = strtof(argv[1], NULL); //"5.5" -> 5.5, strtof(texte, NULL) convertit un texte en float
+    data->card = 1; //je viens d'être inséré une fois, si un worker existe, c'est qu'on a inséré son élément une fois
+    data->fdIn = strtol(argv[2], NULL, 10); //"7" -> 7, 10 pour base décimale, conversion texte -> int
+    data->fdOut = strtol(argv[3], NULL, 10); //"10" -> 10
+    data->fdToMaster = strtol(argv[4], NULL, 10); //"6" -> 6
+    data->pidLeft = data->pidRight = -1; //un nouveau worker est une feuille
 }
 
 
@@ -72,7 +78,7 @@ static void parseArgs(int argc, char * argv[], Data *data)
  ************************************************************************/
 void stopAction(Data *data)
 {
-    TRACE3("    [worker (%d, %d) {%g}] : ordre stop\n", getpid(), getppid(), 3.14 /*TODO élément*/);
+    TRACE3("    [worker (%d, %d) {%g}] : ordre stop\n", getpid(), getppid(), data->elt);
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
@@ -89,7 +95,7 @@ void stopAction(Data *data)
  ************************************************************************/
 static void howManyAction(Data *data)
 {
-    TRACE3("    [worker (%d, %d) {%g}] : ordre how many\n", getpid(), getppid(), 3.14 /*TODO élément*/);
+    TRACE3("    [worker (%d, %d) {%g}] : ordre how many\n", getpid(), getppid(), data->elt);
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
@@ -109,7 +115,7 @@ static void howManyAction(Data *data)
  ************************************************************************/
 static void minimumAction(Data *data)
 {
-    TRACE3("    [worker (%d, %d) {%g}] : ordre minimum\n", getpid(), getppid(), 3.14 /*TODO élément*/);
+    TRACE3("    [worker (%d, %d) {%g}] : ordre minimum\n", getpid(), getppid(), data->elt);
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
@@ -128,7 +134,7 @@ static void minimumAction(Data *data)
  ************************************************************************/
 static void maximumAction(Data *data)
 {
-    TRACE3("    [worker (%d, %d) {%g}] : ordre maximum\n", getpid(), getppid(), 3.14 /*TODO élément*/);
+    TRACE3("    [worker (%d, %d) {%g}] : ordre maximum\n", getpid(), getppid(), data->elt);
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
@@ -142,7 +148,7 @@ static void maximumAction(Data *data)
  ************************************************************************/
 static void existAction(Data *data)
 {
-    TRACE3("    [worker (%d, %d) {%g}] : ordre exist\n", getpid(), getppid(), 3.14 /*TODO élément*/);
+    TRACE3("    [worker (%d, %d) {%g}] : ordre exist\n", getpid(), getppid(), data->elt);
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
@@ -171,7 +177,7 @@ static void existAction(Data *data)
  ************************************************************************/
 static void sumAction(Data *data)
 {
-    TRACE3("    [worker (%d, %d) {%g}] : ordre sum\n", getpid(), getppid(), 3.14 /*TODO élément*/);
+    TRACE3("    [worker (%d, %d) {%g}] : ordre sum\n", getpid(), getppid(), data->elt);
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
@@ -191,7 +197,7 @@ static void sumAction(Data *data)
  ************************************************************************/
 static void insertAction(Data *data)
 {
-    TRACE3("    [worker (%d, %d) {%g}] : ordre insert\n", getpid(), getppid(), 3.14 /*TODO élément*/);
+    TRACE3("    [worker (%d, %d) {%g}] : ordre insert\n", getpid(), getppid(), data->elt);
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
@@ -222,7 +228,7 @@ static void insertAction(Data *data)
  ************************************************************************/
 static void printAction(Data *data)
 {
-    TRACE3("    [worker (%d, %d) {%g}] : ordre print\n", getpid(), getppid(), 3.14 /*TODO élément*/);
+    TRACE3("    [worker (%d, %d) {%g}] : ordre print\n", getpid(), getppid(), data->elt);
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
@@ -247,7 +253,10 @@ void loop(Data *data)
 
     while (! end)
     {
-        int order = MW_ORDER_STOP;   //TODO pour que ça ne boucle pas, mais recevoir l'ordre du père
+        int order;
+        int ret = read(data->fdIn, &order, sizeof(int)); //read bloque tant que le père n'a rien envoyé
+        myassert(ret == sizeof(int), "read ordre du père");
+
         switch(order)
         {
           case MW_ORDER_STOP:
@@ -281,7 +290,7 @@ void loop(Data *data)
             break;
         }
 
-        TRACE3("    [worker (%d, %d) {%g}] : fin ordre\n", getpid(), getppid(), 3.14 /*TODO élément*/);
+        TRACE3("    [worker (%d, %d) {%g}] : fin ordre\n", getpid(), getppid(), data->elt);
     }
 }
 
@@ -294,15 +303,22 @@ int main(int argc, char * argv[])
 {
     Data data;
     parseArgs(argc, argv, &data);
-    TRACE3("    [worker (%d, %d) {%g}] : début worker\n", getpid(), getppid(), 3.14 /*TODO élément*/);
+    TRACE3("    [worker (%d, %d) {%g}] : début worker\n", getpid(), getppid(), data.elt);
 
-    //TODO envoyer au master l'accusé de réception d'insertion (cf. master_worker.h)
-    //TODO note : en effet si je suis créé c'est qu'on vient d'insérer un élément : moi
+
+    int answer = MW_ANSWER_INSERT;
+    int ret = write(data.fdToMaster, &answer, sizeof(int));
+    myassert(ret == sizeof(int), "write accusé création worker");
 
     loop(&data);
 
-    //TODO libérer les ressources : fermer les tubes, ...
+    ret = close(data.fdIn);
+    myassert(ret != -1, "close fdIn");
+    ret = close(data.fdOut);
+    myassert(ret != -1, "close fdOut");
+    ret = close(data.fdToMaster);
+    myassert(ret != -1, "close fdToMaster");
 
-    TRACE3("    [worker (%d, %d) {%g}] : fin worker\n", getpid(), getppid(), 3.14 /*TODO élément*/);
+    TRACE3("    [worker (%d, %d) {%g}] : fin worker\n", getpid(), getppid(), data.elt);
     return EXIT_SUCCESS;
 }
