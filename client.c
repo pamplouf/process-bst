@@ -1,6 +1,6 @@
 /*
  * étudiants : GOUTAL Thomas, DESHORMEAUX Vivian
- */
+*/
 
 #if defined HAVE_CONFIG_H
 #include "config.h"
@@ -195,6 +195,16 @@ static void parseArgs(int argc, char * argv[], Data *data)
  * Partie multi-thread
  ************************************************************************/
 //TODO Une structure pour les arguments à passer à un thread (aucune variable globale autorisée)
+typedef struct{
+    pthread_mutex_t *mutex; //mutex SC
+
+    int *cpt; //compteur occurence tab
+    float *tab; //tab
+
+    int min; //portion tab debut
+    int max; //portion tab fin
+    int elt; //element recherche
+}threadData;
 
 //TODO
 // Code commun à tous les threads
@@ -203,6 +213,24 @@ static void parseArgs(int argc, char * argv[], Data *data)
 // en section critique, ce nombre au compteur partagé par tous les threads.
 // Le compteur partagé est la variable "result" de "lauchThreads".
 // A vous de voir les paramètres nécessaires  (aucune variable globale autorisée)
+void * codeThread(void * arg)
+{
+    int occ; //cpt nb occ, pour limiter les acces en section critique
+    threadData *data = (threadData *) arg;
+
+    for(int i=data->min; i<=data->max; i++){
+        if(data->tab[i] == data->elt)
+            occ++;
+    }
+
+    //entree SC
+    pthread_mutex_lock(&data->mutex); 
+    *(data->cpt) += occ; //ajout au cpt global
+    pthread_mutex_unlock(&data->mutex); 
+    //sortie SC
+
+    return NULL;
+}
 //END TODO
 
 void lauchThreads(const Data *data)
@@ -211,7 +239,21 @@ void lauchThreads(const Data *data)
     int result = 0;
     float * tab = ut_generateTab(data->nb, data->min, data->max, 0);  // cf. utils.h
 
+    pthread_t tabId[data->nbThreads]; //tableau id threads
+    threadData datas[data->nbThreads]; //tableau data threads
+    pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+
     //TODO lancement des threads
+    for (int i = 0; i < data->nbThreads; i++)
+    {
+        //init champs data
+        
+
+
+        // et donc on passe un pointeur sur une struct différente chaque fois
+        int ret = pthread_create(&(tabId[i]), NULL, codeThread, &(datas[i]));
+        assert(ret == 0);
+    }
 
     //TODO attente de la fin des threads
 
@@ -323,7 +365,7 @@ void receiveAnswer(const Data *data)
         myassert(ret == sizeof(int), "read distinctElems");
         ret = read(data->fdFromMaster, &elems, sizeof(int));
         myassert(ret == sizeof(int), "read elems");
-
+        
         printf("There are %d distinct elements and %d total elements\n", distinctElems, elems);
         break;
     }
