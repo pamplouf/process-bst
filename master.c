@@ -182,6 +182,12 @@ void orderMinimum(Data *data)
     orderRet = CM_ANSWER_MINIMUM_OK;
     // - si ensemble vide (pas de premier worker)
     //       . envoyer l'accusé de réception dédié au client (cf. client_master.h)
+    if(data->firstWorkerPid == -1){
+        data->firstWorkerPid = fork(); //duplication du master
+
+        if (data->firstWorkerPid == 0) //on intercepte immediatement le fils pour le transformer en worker
+            execl("./worker", "./worker", NULL);
+    }
     // - sinon
     //       . envoyer au premier worker ordre minimum (cf. master_worker.h)
     //       . recevoir accusé de réception venant du worker concerné (cf. master_worker.h)
