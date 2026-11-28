@@ -66,16 +66,46 @@ void init(Data *data)
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     TRACE0("[master] init data\n");
-    data->firstWorkerPid = -1;      // ensemble vide : pas de premier worker
+
+    int ret;
+    TRACE0("[master] creation tubes/semaphores\n");
+    // sémaphore 1 : mutex entre clients (initialisé à 1)
+    key_t key = ftok(CM_KEY_FILE, ID_MUTCLIENTS); //fabriquer une clé
+    myassert(key != -1, "ftok");
+    data->semClients = semget(key, 1, IPC_CREAT | IPC_EXCL | CM_SEM_RIGHTS); //création du sémaphore
+    myassert(data->semClients != -1, "semget clients");
+    ret = semctl(data->semClients, 0, SETVAL, 1); //lui donner sa valeur de départ
+    myassert(ret != -1, "semctl clients");
+
+    // sémaphore 2 : synchro fin de client (initialisé à 0)
+    key = ftok(CM_KEY_FILE, ID_SEMSYNC);
+    myassert(key != -1, "ftok");
+    data->semSync = semget(key, 1, IPC_CREAT | IPC_EXCL | CM_SEM_RIGHTS);
+    myassert(data->semSync != -1, "semget sync");
+    ret = semctl(data->semSync, 0, SETVAL, 0); 
+    myassert(ret != -1, "semctl sync");
+
+    // tubes nommés : ouverts/fermés à chaque itération de loop()
+    data->fdFromClient = -1;
+    data->fdToClient = -1;
+
+    //premier worker
+    data->firstWorkerPid = -1;
 
     // tubes anonymes : créés avec le premier worker (première insertion)
     data->fdToFirstWorker = -1;
     data->fdFromFirstWorker = -1;
     data->fdFromWorkers = -1;
+}
 
-    // tubes nommés : ouverts/fermés à chaque itération de loop()
-    data->fdFromClient = -1;
-    data->fdToClient = -1;
+void createPipes(){
+    int ret;
+
+    //creation tubes nommés
+    ret = mkfifo(CM_PIPE_C2M, 0600);
+    myassert(ret != -1, "mkfifo c2m");
+    ret = mkfifo(CM_PIPE_M2C, 0600);
+    myassert(ret != -1, "mkfifo m2c");
 }
 
 
@@ -421,39 +451,11 @@ void loop(Data *data)
         ret = semop(data->semSync, &semSyncGet, 1);
         myassert(ret != -1, "get sync sem");
 
-        TRACE0("[master] fin ordre\n");
+        TRACE0("[master] fin ordre\n\n");
     }
 }
 
-void setupMaster(Data *data)
-{
-    // Initialisation du data
-    int ret;
-    TRACE0("[master] creation tubes/semaphores\n");
-    // sémaphore 1 : mutex entre clients (initialisé à 1)
-    key_t key = ftok(CM_KEY_FILE, ID_MUTCLIENTS); //fabriquer une clé
-    myassert(key != -1, "ftok");
-    data->semClients = semget(key, 1, IPC_CREAT | IPC_EXCL | CM_SEM_RIGHTS); //création du sémaphore
-    myassert(data->semClients != -1, "semget clients");
-    ret = semctl(data->semClients, 0, SETVAL, 1); //lui donner sa valeur de départ
-    myassert(ret != -1, "semctl clients");
-
-    // sémaphore 2 : synchro fin de client (initialisé à 0)
-    key = ftok(CM_KEY_FILE, ID_SEMSYNC);
-    myassert(key != -1, "ftok");
-    data->semSync = semget(key, 1, IPC_CREAT | IPC_EXCL | CM_SEM_RIGHTS);
-    myassert(data->semSync != -1, "semget sync");
-    ret = semctl(data->semSync, 0, SETVAL, 0); 
-    myassert(ret != -1, "semctl sync");
-
-    // tubes nommés
-    ret = mkfifo(CM_PIPE_C2M, 0600);
-    myassert(ret != -1, "mkfifo c2m");
-    ret = mkfifo(CM_PIPE_M2C, 0600);
-    myassert(ret != -1, "mkfifo m2c");
-}
-
-void freeMaster(Data *data)
+void destroyRessources(Data *data)
 {
     // Libération des ressources
     TRACE0("[master] destrution ressources\n");
@@ -485,13 +487,12 @@ int main(int argc, char * argv[])
 
     Data data;
 
-    setupMaster(&data);
+    createPipes();
     init(&data);
 
     loop(&data);
 
-    // destruction des ressources
-    freeMaster(&data);
+    destroyRessources(&data);
 
     TRACE0("[master] terminaison\n");
     return EXIT_SUCCESS;

@@ -545,8 +545,6 @@ int main(int argc, char * argv[])
         sendData(&data);
         receiveAnswer(&data);
 
-        sleep(10);
-
         //TODO
         // - sortir de la section critique
         // - libérer les ressources (fermeture des tubes, ...)
