@@ -140,8 +140,8 @@ void createFirstWorker(Data *data, float val){
         snprintf(strToFW, sizeof(strToFW), "%d", toFW[1]);
         snprintf(strFromFW, sizeof(strFromFW), "%d", fromFW[0]);
         snprintf(strFromW, sizeof(strFromW), "%d", fromW[0]);
-        snprintf(strVal, sizeof(strVal), "%*.g", val); //%f ne garde que 6 chiffres apres la virgule, ici je demande de garder tous les chiffres
-                                                           //significatifs, au cas ou on envoie un très gros float
+        snprintf(strVal, sizeof(strVal), "%a", val); //%f ne garde que 6 chiffres apres la virgule, ici je le transforme en flottant hexadecimal pour
+                                                     //garder tous les chiffres apres la virgule au cas ou on envoie un très gros float
 
         //transformation en worker
         ret = execl("./worker", "./worker", strVal, strToFW, strFromFW, strFromW, NULL);
@@ -541,7 +541,7 @@ int main(int argc, char * argv[])
 
     Data data;
 
-    createPipes();
+    createClientPipes();
     init(&data);
 
     loop(&data);
