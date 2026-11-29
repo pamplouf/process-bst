@@ -98,7 +98,7 @@ void init(Data *data)
     data->fdFromWorkers = -1;
 }
 
-void createPipes(){
+void createClientPipes(){
     int ret;
 
     //creation tubes nommés
@@ -108,6 +108,57 @@ void createPipes(){
     myassert(ret != -1, "mkfifo m2c");
 }
 
+void createFirstWorker(Data *data, float val){
+    int ret;
+    int toFW[2]; //envoi premier worker
+    int fromFW[2]; //reception premier worker
+    int fromW[2]; //reception workers
+
+    //creation des tubes
+    ret = pipe(toFW);
+    myassert(ret != -1, "creation tube toWorker");
+    ret = pipe(fromFW);
+    myassert(ret != -1, "creation tube fromWorker");
+    ret = pipe(fromW);
+    myassert(ret != -1, "creation tube fromWorkers");
+
+    data->firstWorkerPid = fork(); //duplication du master
+    myassert(data->firstWorkerPid != -1, "duplication master");
+
+    if (data->firstWorkerPid == 0){ //on intercepte immediatement le fils
+        //fermeture des extremités inutiles
+        close(toFW[1]);
+        close(fromFW[0]);
+        close(fromW[0]);
+
+        //transformation int -> str pour passer a exec
+        char strToFW[16]; //16 octets = taille d'un int en memoire
+        char strFromFW[16];
+        char strFromW[16];
+        char strVal[32]; //32 octets = taille d'un float en memoire
+
+        snprintf(strToFW, sizeof(strToFW), "%d", toFW[1]);
+        snprintf(strFromFW, sizeof(strFromFW), "%d", fromFW[0]);
+        snprintf(strFromW, sizeof(strFromW), "%d", fromW[0]);
+        snprintf(strVal, sizeof(strVal), "%*.g", val); //%f ne garde que 6 chiffres apres la virgule, ici je demande de garder tous les chiffres
+                                                           //significatifs, au cas ou on envoie un très gros float
+
+        //transformation en worker
+        ret = execl("./worker", "./worker", strVal, strToFW, strFromFW, strFromW, NULL);
+        myassert(ret != -1, "exec master");
+    }
+    else{ //partie master
+        //fermeture extremités inutiles
+        close(toFW[0]);
+        close(fromFW[1]);
+        close(fromW[1]);
+
+        //stockages des extremités utiles
+        data->fdToFirstWorker = toFW[1];
+        data->fdFromFirstWorker = fromFW[0];
+        data->fdFromWorkers = fromW[0];
+    }
+}
 
 /************************************************************************
  * fin du master
@@ -182,12 +233,6 @@ void orderMinimum(Data *data)
     orderRet = CM_ANSWER_MINIMUM_OK;
     // - si ensemble vide (pas de premier worker)
     //       . envoyer l'accusé de réception dédié au client (cf. client_master.h)
-    if(data->firstWorkerPid == -1){
-        data->firstWorkerPid = fork(); //duplication du master
-
-        if (data->firstWorkerPid == 0) //on intercepte immediatement le fils pour le transformer en worker
-            execl("./worker", "./worker", NULL);
-    }
     // - sinon
     //       . envoyer au premier worker ordre minimum (cf. master_worker.h)
     //       . recevoir accusé de réception venant du worker concerné (cf. master_worker.h)
@@ -318,6 +363,9 @@ void orderInsert(Data *data)
     orderRet = CM_ANSWER_INSERT_OK;
     // - si ensemble vide (pas de premier worker)
     //       . créer le premier worker avec l'élément reçu du client
+    if(data->firstWorkerPid == -1){
+        createFirstWorker(data, elem);
+    }
     // - sinon
     //       . envoyer au premier worker ordre insertion (cf. master_worker.h)
     //       . envoyer au premier worker l'élément à insérer

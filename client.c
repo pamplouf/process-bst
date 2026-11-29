@@ -187,7 +187,7 @@ static void parseArgs(int argc, char * argv[], Data *data)
             usage(argv[0], TK_LOCAL " : nb doit être strictement positif");
         if (data->max <= data->min)
             usage(argv[0], TK_LOCAL " : max ne doit être strictement supérieur à min");
-        //faut que je verifie si on a le droit d'ajouter ça
+        //faut que je verifie si on a le droit d'ajouter ça -> autorisé, mentionner dans compte rendu
         if(data->nbThreads > data->nb)
             usage(argv[0], TK_LOCAL " : nbThreads doit etre inferieur ou egal à nb");
     }
