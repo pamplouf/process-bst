@@ -137,9 +137,9 @@ void createFirstWorker(Data *data, float val){
         char strFromW[16];
         char strVal[32]; //32 octets = taille d'un float en memoire
 
-        snprintf(strToFW, sizeof(strToFW), "%d", toFW[1]);
-        snprintf(strFromFW, sizeof(strFromFW), "%d", fromFW[0]);
-        snprintf(strFromW, sizeof(strFromW), "%d", fromW[0]);
+        snprintf(strToFW, sizeof(strToFW), "%d", toFW[0]); //t[0] = le bout lecture, il lit les ordres du master 
+        snprintf(strFromFW, sizeof(strFromFW), "%d", fromFW[1]); //t[1] = le bout écriture,  il écrit ses réponses au master
+        snprintf(strFromW, sizeof(strFromW), "%d", fromW[1]); //il écrit dans le tube commun
         snprintf(strVal, sizeof(strVal), "%a", val); //%f ne garde que 6 chiffres apres la virgule, ici je le transforme en flottant hexadecimal pour
                                                      //garder tous les chiffres apres la virgule au cas ou on envoie un très gros float
 
@@ -168,19 +168,22 @@ void orderStop(Data *data)
     TRACE0("[master] ordre stop\n");
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
-    //TODO
     int ret, orderRet;
 
+    if (data->firstWorkerPid != -1) //il y a des workers donc on arrête la racine
+    {
+        int order = MW_ORDER_STOP;
+        ret = write(data->fdToFirstWorker, &order, sizeof(int));
+        myassert(ret == sizeof(int), "write ordre stop");
+        ret = waitpid(data->firstWorkerPid, NULL, 0); //waitpid bloque le master jusqu'à ce que le processus dont on donne le numéro (ici le premier worker) soit terminé
+        myassert(ret != -1, "waitpid premier worker");
+    }
+
     orderRet = CM_ANSWER_STOP_OK;
-    // - traiter le cas ensemble vide (pas de premier worker)
-    // - envoyer au premier worker ordre de fin (cf. master_worker.h)
-    // - attendre sa fin
-    // - envoyer l'accusé de réception au client (cf. client_master.h)
     ret = write(data->fdToClient, &orderRet, sizeof(int));
     myassert(ret == sizeof(int), "write anwser stop");
-
-    //END TODO
 }
+
 
 
 /************************************************************************
@@ -191,28 +194,30 @@ void orderHowMany(Data *data)
     TRACE0("[master] ordre how many\n");
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
-    //TODO
     int ret, orderRet;
-    int distinctElems, elems;
+    int distinctElems = 0, elems = 0; //si ensemble vide : 0 et 0
 
-    //def valeurs en brut pour l'exemple
+    if (data->firstWorkerPid != -1)
+    {
+        int order = MW_ORDER_HOW_MANY, answer;
+        ret = write(data->fdToFirstWorker, &order, sizeof(int));
+        myassert(ret == sizeof(int), "write ordre how many");
+        //réponse du premier worker : accusé, nb total, nb distincts
+        ret = read(data->fdFromFirstWorker, &answer, sizeof(int));
+        myassert(ret == sizeof(int), "read accusé how many");
+        ret = read(data->fdFromFirstWorker, &elems, sizeof(int));
+        myassert(ret == sizeof(int), "read nb elems");
+        ret = read(data->fdFromFirstWorker, &distinctElems, sizeof(int));
+        myassert(ret == sizeof(int), "read nb distincts");
+    }
+
     orderRet = CM_ANSWER_HOW_MANY_OK;
-    distinctElems = 7;
-    elems = 10;
-    // - traiter le cas ensemble vide (pas de premier worker)
-    // - envoyer au premier worker ordre howmany (cf. master_worker.h)
-    // - recevoir accusé de réception venant du premier worker (cf. master_worker.h)
-    // - recevoir résultats (deux quantités) venant du premier worker
-    // - envoyer l'accusé de réception au client (cf. client_master.h)
-    // - envoyer les résultats au client
     ret = write(data->fdToClient, &orderRet, sizeof(int));
     myassert(ret == sizeof(int), "write anwser how many");
     ret = write(data->fdToClient, &distinctElems, sizeof(int));
     myassert(ret == sizeof(int), "write dist elems");
     ret = write(data->fdToClient, &elems, sizeof(int));
     myassert(ret == sizeof(int), "write total elems");
-
-    //END TODO
 }
 
 
@@ -224,26 +229,31 @@ void orderMinimum(Data *data)
     TRACE0("[master] ordre minimum\n");
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
-    //TODO
     int ret, orderRet;
     float min;
 
-    //def valeurs en brut pour l'exemple
-    min = 2.22; 
+    if (data->firstWorkerPid == -1)   // ensemble vide
+    {
+        orderRet = CM_ANSWER_MINIMUM_EMPTY;
+        ret = write(data->fdToClient, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write anwser min empty");
+        return;
+    }
+
+    int order = MW_ORDER_MINIMUM, answer;
+    ret = write(data->fdToFirstWorker, &order, sizeof(int));
+    myassert(ret == sizeof(int), "write ordre min");
+    // réponse du worker concerné, sur le tube commun : accusé, valeur
+    ret = read(data->fdFromWorkers, &answer, sizeof(int));
+    myassert(ret == sizeof(int), "read accusé min");
+    ret = read(data->fdFromWorkers, &min, sizeof(float));
+    myassert(ret == sizeof(float), "read min");
+
     orderRet = CM_ANSWER_MINIMUM_OK;
-    // - si ensemble vide (pas de premier worker)
-    //       . envoyer l'accusé de réception dédié au client (cf. client_master.h)
-    // - sinon
-    //       . envoyer au premier worker ordre minimum (cf. master_worker.h)
-    //       . recevoir accusé de réception venant du worker concerné (cf. master_worker.h)
-    //       . recevoir résultat (la valeur) venant du worker concerné
-    //       . envoyer l'accusé de réception au client (cf. client_master.h)
-    //       . envoyer le résultat au client
     ret = write(data->fdToClient, &orderRet, sizeof(int));
     myassert(ret == sizeof(int), "write anwser min");
     ret = write(data->fdToClient, &min, sizeof(float));
     myassert(ret == sizeof(float), "write min elems");
-    //END TODO
 }
 
 
@@ -255,20 +265,31 @@ void orderMaximum(Data *data)
     TRACE0("[master] ordre maximum\n");
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
-    //TODO
     int ret, orderRet;
     float max;
 
-    //def valeurs en brut pour l'exemple
-    max = 17.512432143;
-    orderRet = CM_ANSWER_MAXIMUM_OK;
-    // cf. explications pour le minimum
+    if (data->firstWorkerPid == -1) //ensemble vide
+    {
+        orderRet = CM_ANSWER_MAXIMUM_EMPTY;
+        ret = write(data->fdToClient, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write anwser max empty");
+        return;
+    }
 
+    int order = MW_ORDER_MAXIMUM, answer;
+    ret = write(data->fdToFirstWorker, &order, sizeof(int));
+    myassert(ret == sizeof(int), "write ordre max");
+    //réponse du worker concerné, sur le tube commun : accusé, valeur
+    ret = read(data->fdFromWorkers, &answer, sizeof(int));
+    myassert(ret == sizeof(int), "read accusé max");
+    ret = read(data->fdFromWorkers, &max, sizeof(float));
+    myassert(ret == sizeof(float), "read max");
+
+    orderRet = CM_ANSWER_MAXIMUM_OK;
     ret = write(data->fdToClient, &orderRet, sizeof(int));
     myassert(ret == sizeof(int), "write anwser max");
     ret = write(data->fdToClient, &max, sizeof(float));
     myassert(ret == sizeof(float), "write max elem");
-    //END TODO
 }
 
 
@@ -280,36 +301,47 @@ void orderExist(Data *data)
     TRACE0("[master] ordre existence\n");
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
-    //TODO
     int ret, orderRet;
     float elem;
     int occ;
 
-    // - recevoir l'élément à tester en provenance du client
+    //recevoir l'élément à tester en provenance du client
     ret = read(data->fdFromClient, &elem, sizeof(float));
     myassert(ret == sizeof(float), "read elems exists client");
 
-    //def valeurs en brut pour l'exemple
-    orderRet = CM_ANSWER_EXIST_YES;
-    occ = 2;
+    if (data->firstWorkerPid == -1) //ensemble vide donc forcément absent
+    {
+        orderRet = CM_ANSWER_EXIST_NO;
+        ret = write(data->fdToClient, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write anwser exist no");
+        return;
+    }
 
-    // - si ensemble vide (pas de premier worker)
-    //       . envoyer l'accusé de réception dédié au client (cf. client_master.h)
-    // - sinon
-    //       . envoyer au premier worker ordre existence (cf. master_worker.h)
-    //       . envoyer au premier worker l'élément à tester
-    //       . recevoir accusé de réception venant du worker concerné (cf. master_worker.h)
-    //       . si élément non présent
-    //             . envoyer l'accusé de réception dédié au client (cf. client_master.h)
-    //       . sinon
-    //             . recevoir résultat (une quantité) venant du worker concerné
-    //             . envoyer l'accusé de réception au client (cf. client_master.h)
-    //             . envoyer le résultat au client
+    int order = MW_ORDER_EXIST, answer;
+    ret = write(data->fdToFirstWorker, &order, sizeof(int));
+    myassert(ret == sizeof(int), "write ordre exist");
+    ret = write(data->fdToFirstWorker, &elem, sizeof(float));
+    myassert(ret == sizeof(float), "write elem exist");
+    //réponse du worker concerné sur le tube commun
+    ret = read(data->fdFromWorkers, &answer, sizeof(int));
+    myassert(ret == sizeof(int), "read accusé exist");
+
+    if (answer == MW_ANSWER_EXIST_NO)
+    {
+        orderRet = CM_ANSWER_EXIST_NO;
+        ret = write(data->fdToClient, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write anwser exist no");
+        return;
+    }
+
+    ret = read(data->fdFromWorkers, &occ, sizeof(int)); // présent donc la cardinalité suit
+    myassert(ret == sizeof(int), "read occ");
+
+    orderRet = CM_ANSWER_EXIST_YES;
     ret = write(data->fdToClient, &orderRet, sizeof(int));
     myassert(ret == sizeof(int), "write anwser exist");
     ret = write(data->fdToClient, &occ, sizeof(int));
     myassert(ret == sizeof(int), "write occ exists");
-    //END TODO
 }
 
 /************************************************************************
@@ -320,60 +352,62 @@ void orderSum(Data *data)
     TRACE0("[master] ordre somme\n");
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
-    //TODO
     int ret, orderRet;
-    float total;
+    float total = 0; //si ensemble vide : 0
 
-    //def valeurs en brut pour l'exemple   
+    if (data->firstWorkerPid != -1)
+    {
+        int order = MW_ORDER_SUM, answer;
+        ret = write(data->fdToFirstWorker, &order, sizeof(int));
+        myassert(ret == sizeof(int), "write ordre sum");
+        //réponse du premier worker : accusé, somme
+        ret = read(data->fdFromFirstWorker, &answer, sizeof(int));
+        myassert(ret == sizeof(int), "read accusé sum");
+        ret = read(data->fdFromFirstWorker, &total, sizeof(float));
+        myassert(ret == sizeof(float), "read sum");
+    }
+
     orderRet = CM_ANSWER_SUM_OK;
-    total = 34.896;
-    // - traiter le cas ensemble vide (pas de premier worker) : la somme est alors 0
-    // - envoyer au premier worker ordre sum (cf. master_worker.h)
-    // - recevoir accusé de réception venant du premier worker (cf. master_worker.h)
-    // - recevoir résultat (la somme) venant du premier worker
-    // - envoyer l'accusé de réception au client (cf. client_master.h)
-    // - envoyer le résultat au client
     ret = write(data->fdToClient, &orderRet, sizeof(int));
     myassert(ret == sizeof(int), "write anwser sum");
     ret = write(data->fdToClient, &total, sizeof(float));
     myassert(ret == sizeof(float), "write sum elems");
-    //END TODO
 }
 
 /************************************************************************
  * insertion d'un élément
  ************************************************************************/
-
-//TODO voir si une fonction annexe commune à orderInsert et orderInsertMany est justifiée
-
 void orderInsert(Data *data)
 {
     TRACE0("[master] ordre insertion\n");
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
-    //TODO
     int ret, orderRet;
     float elem;
 
-    // - recevoir l'élément à insérer en provenance du client
+    //recevoir l'élément à insérer en provenance du client
     ret = read(data->fdFromClient, &elem, sizeof(float));
-    myassert(ret == sizeof(float), "write insert elems client");
+    myassert(ret == sizeof(float), "read insert elem client");
 
-    //def valeurs en brut pour l'exemple
-    orderRet = CM_ANSWER_INSERT_OK;
-    // - si ensemble vide (pas de premier worker)
-    //       . créer le premier worker avec l'élément reçu du client
-    if(data->firstWorkerPid == -1){
+    if (data->firstWorkerPid == -1) //ensemble vide donc on crée la racine
         createFirstWorker(data, elem);
+    else
+    {
+        int order = MW_ORDER_INSERT;
+        ret = write(data->fdToFirstWorker, &order, sizeof(int));
+        myassert(ret == sizeof(int), "write ordre insert");
+        ret = write(data->fdToFirstWorker, &elem, sizeof(float));
+        myassert(ret == sizeof(float), "write elem insert");
     }
-    // - sinon
-    //       . envoyer au premier worker ordre insertion (cf. master_worker.h)
-    //       . envoyer au premier worker l'élément à insérer
-    // - recevoir accusé de réception venant du worker concerné (cf. master_worker.h)
-    // - envoyer l'accusé de réception au client (cf. client_master.h)
+
+    //dans les deux cas un worker envoie l'accusé sur le tube commun
+    int answer;
+    ret = read(data->fdFromWorkers, &answer, sizeof(int));
+    myassert(ret == sizeof(int), "read accusé insert");
+
+    orderRet = CM_ANSWER_INSERT_OK;
     ret = write(data->fdToClient, &orderRet, sizeof(int));
     myassert(ret == sizeof(int), "write anwser insert");
-    //END TODO
 }
 
 
@@ -385,12 +419,11 @@ void orderInsertMany(Data *data)
     TRACE0("[master] ordre insertion tableau\n");
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
-    //TODOsemId
     int ret, orderRet;
     int nb_elem;
     float *elems;
 
-    // - recevoir le tableau d'éléments à insérer en provenance du client
+    // recevoir le tableau d'éléments à insérer en provenance du client
     ret = read(data->fdFromClient, &nb_elem, sizeof(int));
     myassert(ret == sizeof(int), "read nb elems insert many");
     elems = malloc(nb_elem*sizeof(float));
@@ -401,15 +434,28 @@ void orderInsertMany(Data *data)
         myassert(ret == sizeof(float), "read elem insert many");
     }
 
+    //insérer chaque élément comme dans orderInsert
+    for(int i=0; i<nb_elem; i++){
+        if (data->firstWorkerPid == -1)
+            createFirstWorker(data, elems[i]);
+        else
+        {
+            int order = MW_ORDER_INSERT;
+            ret = write(data->fdToFirstWorker, &order, sizeof(int));
+            myassert(ret == sizeof(int), "write ordre insert many");
+            ret = write(data->fdToFirstWorker, &elems[i], sizeof(float));
+            myassert(ret == sizeof(float), "write elem insert many");
+        }
+        int answer;
+        ret = read(data->fdFromWorkers, &answer, sizeof(int));
+        myassert(ret == sizeof(int), "read accusé insert many");
+    }
+
     orderRet = CM_ANSWER_INSERT_MANY_OK;
-    // - pour chaque élément du tableau
-    //       . l'insérer selon l'algo vu dans orderInsert (penser à factoriser le code)
-    // - envoyer l'accusé de réception au client (cf. client_master.h)
     ret = write(data->fdToClient, &orderRet, sizeof(int));
     myassert(ret == sizeof(int), "write anwser insert many");
 
     free(elems);
-    //END TODO
 }
 
 
@@ -421,20 +467,22 @@ void orderPrint(Data *data)
     TRACE0("[master] ordre affichage\n");
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
-    //TODO
     int ret, orderRet;
 
-    orderRet = CM_ANSWER_PRINT_OK;
-    // - traiter le cas ensemble vide (pas de premier worker)
-    // - envoyer au premier worker ordre print (cf. master_worker.h)
-    // - recevoir accusé de réception venant du premier worker (cf. master_worker.h)
-    //   note : ce sont les workers qui font les affichages
-    // - envoyer l'accusé de réception au client (cf. client_master.h)
-    ret = write(data->fdToClient, &orderRet, sizeof(int));
-    myassert(ret == sizeof(int), "write anwser insert many");
-    //END TODO
-}
+    if (data->firstWorkerPid != -1)
+    {
+        int order = MW_ORDER_PRINT, answer;
+        ret = write(data->fdToFirstWorker, &order, sizeof(int));
+        myassert(ret == sizeof(int), "write ordre print");
+        //les workers affichent eux-mêmes, on attend l'accusé du premier worker
+        ret = read(data->fdFromFirstWorker, &answer, sizeof(int));
+        myassert(ret == sizeof(int), "read accusé print");
+    }
 
+    orderRet = CM_ANSWER_PRINT_OK;
+    ret = write(data->fdToClient, &orderRet, sizeof(int));
+    myassert(ret == sizeof(int), "write anwser print");
+}
 
 /************************************************************************
  * boucle principale de communication avec le client
