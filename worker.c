@@ -100,10 +100,11 @@ static void howManyAction(Data *data)
 {
     TRACE3("    [worker (%d, %d) {%g}] : ordre how many\n", getpid(), getppid(), data->elt);
     myassert(data != NULL, "il faut l'environnement d'exécution");
+
+    //TODO
     int ret, orderRet;
     int elems, distinctElems;
 
-    //TODO
     elems = distinctElems = 0;
     // - traiter les cas où les fils n'existent pas
     orderRet = MW_ANSWER_INSERT;
@@ -132,9 +133,9 @@ static void minimumAction(Data *data)
 {
     TRACE3("    [worker (%d, %d) {%g}] : ordre minimum\n", getpid(), getppid(), data->elt);
     myassert(data != NULL, "il faut l'environnement d'exécution");
-    int ret, orderRet;
 
     //TODO
+    int ret, orderRet;
     // - si le fils gauche n'existe pas (on est sur le minimum)
     //       . envoyer l'accusé de réception au master (cf. master_worker.h)
     //       . envoyer l'élément du worker courant au master
@@ -184,6 +185,7 @@ static void existAction(Data *data)
     int ret, orderRet;
     float elem;
     int occ;
+
     // - recevoir l'élément à tester en provenance du père
     ret = read(data->fdIn, &elem, sizeof(float));
     myassert(ret == sizeof(float), "read elem exist"); 
