@@ -86,6 +86,9 @@ void stopAction(Data *data)
     // - envoyer au worker gauche ordre de fin (cf. master_worker.h)
     // - envoyer au worker droit ordre de fin (cf. master_worker.h)
     // - attendre la fin des deux fils
+
+    //rien car 1 worker pr l'instant
+    
     //END TODO
 }
 
@@ -97,15 +100,27 @@ static void howManyAction(Data *data)
 {
     TRACE3("    [worker (%d, %d) {%g}] : ordre how many\n", getpid(), getppid(), data->elt);
     myassert(data != NULL, "il faut l'environnement d'exécution");
+    int ret, orderRet;
+    int elems, distinctElems;
 
     //TODO
+    elems = distinctElems = 0;
     // - traiter les cas où les fils n'existent pas
+    orderRet = MW_ANSWER_INSERT;
+    elems = data->elt;
+    distinctElems = data->card;
     // - pour chaque fils
     //       . envoyer ordre howmany (cf. master_worker.h)
     //       . recevoir accusé de réception (cf. master_worker.h)
     //       . recevoir deux résultats (nb elts, nb elts distincts) venant du fils
     // - envoyer l'accusé de réception au père (cf. master_worker.h)
     // - envoyer les résultats (les cumuls des deux quantités + la valeur locale) au père
+    ret = write(data->fdOut, &orderRet, sizeof(int));
+    myassert(ret == sizeof(int), "write ret how many");
+    ret = write(data->fdOut, &elems, sizeof(int));
+    myassert(ret == sizeof(int), "write elems");
+    ret = write(data->fdOut, &distinctElems, sizeof(int));
+    myassert(ret == sizeof(int), "write distinctElemes");
     //END TODO
 }
 
@@ -117,6 +132,7 @@ static void minimumAction(Data *data)
 {
     TRACE3("    [worker (%d, %d) {%g}] : ordre minimum\n", getpid(), getppid(), data->elt);
     myassert(data != NULL, "il faut l'environnement d'exécution");
+    int ret, orderRet;
 
     //TODO
     // - si le fils gauche n'existe pas (on est sur le minimum)
@@ -125,6 +141,12 @@ static void minimumAction(Data *data)
     // - sinon
     //       . envoyer au worker gauche ordre minimum (cf. master_worker.h)
     //       . note : c'est un des descendants qui enverra le résultat au master
+    orderRet = MW_ANSWER_MINIMUM;
+
+    ret = write(data->fdToMaster, &orderRet, sizeof(int));
+    myassert(ret == sizeof(int), "write ret minimum");
+    ret = write(data->fdToMaster, &data->elt, sizeof(float)); //seul elem car 1 worker donc minimum
+    myassert(ret == sizeof(float), "write minimum");
     //END TODO
 }
 
@@ -138,7 +160,14 @@ static void maximumAction(Data *data)
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
+    int ret, orderRet;
     // cf. explications pour le minimum
+    orderRet = MW_ANSWER_MAXIMUM;
+
+    ret = write(data->fdToMaster, &orderRet, sizeof(int));
+    myassert(ret == sizeof(int), "write ret maximum");
+    ret = write(data->fdToMaster, &data->elt, sizeof(float)); //seul elem car 1 worker donc max
+    myassert(ret == sizeof(float), "write maximum");
     //END TODO
 }
 
@@ -152,7 +181,12 @@ static void existAction(Data *data)
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
+    int ret, orderRet;
+    float elem;
+    int occ;
     // - recevoir l'élément à tester en provenance du père
+    ret = read(data->fdIn, &elem, sizeof(float));
+    myassert(ret == sizeof(float), "read elem exist"); 
     // - si élément courant == élément à tester
     //       . envoyer au master l'accusé de réception de réussite (cf. master_worker.h)
     //       . envoyer cardinalité de l'élément courant au master
@@ -168,6 +202,23 @@ static void existAction(Data *data)
     //       . envoyer au worker droit ordre exist (cf. master_worker.h)
     //       . envoyer au worker droit élément à tester
     //       . note : c'est un des descendants qui enverra le résultat au master
+
+    //un seul worker donc on verifie que la valeur de celui-ci
+    if(elem == data->elt){
+        orderRet = MW_ANSWER_EXIST_YES;
+        occ = data->card;
+
+        ret = write(data->fdToMaster, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write ret exist");
+        ret = write(data->fdToMaster, &occ, sizeof(int));
+        myassert(ret == sizeof(int), "write occ exists");
+    }
+    else{
+        orderRet = MW_ANSWER_EXIST_NO;
+        ret = write(data->fdToMaster, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write ret does not exist");
+    }
+
     //END TODO
 }
 
@@ -181,6 +232,11 @@ static void sumAction(Data *data)
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
+    int ret, orderRet;
+    float sum;
+
+    orderRet = MW_ANSWER_SUM;
+    sum = 0;
     // - traiter les cas où les fils n'existent pas
     // - pour chaque fils
     //       . envoyer ordre sum (cf. master_worker.h)
@@ -188,6 +244,12 @@ static void sumAction(Data *data)
     //       . recevoir résultat (somme du fils) venant du fils
     // - envoyer l'accusé de réception au père (cf. master_worker.h)
     // - envoyer le résultat (le cumul des deux quantités + la valeur locale) au père
+    sum += data->elt;
+
+    ret = write(data->fdOut, &orderRet, sizeof(int));
+    myassert(ret == sizeof(int), "write ret sum");
+    ret = write(data->fdOut, &sum, sizeof(float));
+    myassert(ret == sizeof(float), "write sum");
     //END TODO
 }
 
@@ -201,7 +263,13 @@ static void insertAction(Data *data)
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
+    int ret, orderRet;
+    float elem;
+
     // - recevoir l'élément à insérer en provenance du père
+    ret = read(data->fdIn, &elem, sizeof(float));
+    myassert(ret == sizeof(float), "read elem insert");
+
     // - si élément courant == élément à tester
     //       . incrémenter la cardinalité courante
     //       . envoyer au master l'accusé de réception (cf. master_worker.h)
@@ -219,6 +287,14 @@ static void insertAction(Data *data)
     //       . envoyer au worker droit ordre insert (cf. master_worker.h)
     //       . envoyer au worker droit élément à insérer
     //       . note : c'est un des descendants qui enverra l'accusé de réception au master
+
+    if(elem == data->elt)
+        data->card++;
+
+    orderRet = MW_ANSWER_INSERT;
+
+    ret = write(data->fdToMaster, &orderRet, sizeof(int));
+    myassert(ret == sizeof(int), "write ret insert");
     //END TODO
 }
 
@@ -232,14 +308,22 @@ static void printAction(Data *data)
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
+    int ret, orderRet;
     // - si le fils gauche existe
     //       . envoyer ordre print (cf. master_worker.h)
     //       . recevoir accusé de réception (cf. master_worker.h)
     // - afficher l'élément courant avec sa cardinalité
+    printf("%g %d\n", data->elt, data->card);
     // - si le fils droit existe
     //       . envoyer ordre print (cf. master_worker.h)
     //       . recevoir accusé de réception (cf. master_worker.h)
     // - envoyer l'accusé de réception au père (cf. master_worker.h)
+
+    orderRet = MW_ANSWER_PRINT;
+
+    ret = write(data->fdOut, &orderRet, sizeof(int));
+    myassert(ret == sizeof(int), "write ret print");
+
     //END TODO
 }
 

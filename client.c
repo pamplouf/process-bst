@@ -407,7 +407,7 @@ void receiveAnswer(const Data *data)
         ret = read(data->fdFromMaster, &min, sizeof(float));
         myassert(ret == sizeof(float), "read min");
 
-        printf("The minimum is : %f\n", min);
+        printf("The minimum is : %g\n", min);
         break;
     }
     case CM_ANSWER_MINIMUM_EMPTY:
@@ -419,7 +419,7 @@ void receiveAnswer(const Data *data)
         ret = read(data->fdFromMaster, &max, sizeof(float));
         myassert(ret == sizeof(float), "read max");
 
-        printf("The maximum is : %f\n", max);
+        printf("The maximum is : %g\n", max);
         break;
     }
     case CM_ANSWER_MAXIMUM_EMPTY:
@@ -431,11 +431,11 @@ void receiveAnswer(const Data *data)
         ret = read(data->fdFromMaster, &occ, sizeof(int));
         myassert(ret == sizeof(int), "read occ");
 
-        printf("The element %f exists, with %d occurences\n", data->elt, occ);
+        printf("The element %g exists, with %d occurences\n", data->elt, occ);
         break;
     }
     case CM_ANSWER_EXIST_NO:
-        printf("The element %f does not exist\n", data->elt);
+        printf("The element %g does not exist\n", data->elt);
         break;
     case CM_ANSWER_SUM_OK:{
         float sum;
@@ -443,14 +443,14 @@ void receiveAnswer(const Data *data)
         ret = read(data->fdFromMaster, &sum, sizeof(float));
         myassert(ret == sizeof(float), "read sum");
 
-        printf("The sum of all elements equals to : %f\n", sum);
+        printf("The sum of all elements equals to : %g\n", sum);
         break;
     }
     case CM_ANSWER_INSERT_OK:
-        printf("Element %f successfully added\n", data->elt);
+        printf("Element %g successfully added\n", data->elt);
         break;
     case CM_ANSWER_INSERT_MANY_OK:
-        printf("%d random elements between %f and %f successfully added\n", data->nb, data->min, data->max);
+        printf("%d random elements between %g and %g successfully added\n", data->nb, data->min, data->max);
         break;
     default: //pour print_ok les workers s'occupent deja d'afficher le resultat donc on fait rien
         break;

@@ -137,9 +137,9 @@ void createFirstWorker(Data *data, float val){
         char strFromW[16];
         char strVal[32]; //32 octets = taille d'un float en memoire
 
-        snprintf(strToFW, sizeof(strToFW), "%d", toFW[0]); //t[0] = le bout lecture, il lit les ordres du master 
-        snprintf(strFromFW, sizeof(strFromFW), "%d", fromFW[1]); //t[1] = le bout écriture,  il écrit ses réponses au master
-        snprintf(strFromW, sizeof(strFromW), "%d", fromW[1]); //il écrit dans le tube commun
+        snprintf(strToFW, sizeof(strToFW), "%d", toFW[0]);
+        snprintf(strFromFW, sizeof(strFromFW), "%d", fromFW[1]); 
+        snprintf(strFromW, sizeof(strFromW), "%d", fromW[1]); 
         snprintf(strVal, sizeof(strVal), "%a", val); //%f ne garde que 6 chiffres apres la virgule, ici je le transforme en flottant hexadecimal pour
                                                      //garder tous les chiffres apres la virgule au cas ou on envoie un très gros float
 
@@ -175,7 +175,7 @@ void orderStop(Data *data)
         int order = MW_ORDER_STOP;
         ret = write(data->fdToFirstWorker, &order, sizeof(int));
         myassert(ret == sizeof(int), "write ordre stop");
-        ret = waitpid(data->firstWorkerPid, NULL, 0); //waitpid bloque le master jusqu'à ce que le processus dont on donne le numéro (ici le premier worker) soit terminé
+        ret = wait(NULL); //waitpid bloque le master jusqu'à ce que le processus dont on donne le numéro (ici le premier worker) soit terminé
         myassert(ret != -1, "waitpid premier worker");
     }
 
