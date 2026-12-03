@@ -478,6 +478,9 @@ void orderPrint(Data *data)
         ret = read(data->fdFromFirstWorker, &answer, sizeof(int));
         myassert(ret == sizeof(int), "read accusé print");
     }
+    else{
+        printf("Tree is empty\n");
+    }
 
     orderRet = CM_ANSWER_PRINT_OK;
     ret = write(data->fdToClient, &orderRet, sizeof(int));

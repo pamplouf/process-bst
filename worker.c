@@ -72,6 +72,95 @@ static void parseArgs(int argc, char * argv[], Data *data)
     data->pidLeft = data->pidRight = -1; //un nouveau worker est une feuille
 }
 
+void createLeftSon(Data *data, float elt){
+    int ret;
+    int toSon[2];
+    int fromSon[2];
+
+    //verif que fils gauche n'exite pas deja
+    myassert(data->pidLeft == -1, "test existence fils gauche");
+
+    //creation des tubes
+    ret = pipe(toSon);
+    myassert(ret != -1, "creation tube toWorker");
+    ret = pipe(fromSon);
+    myassert(ret != -1, "creation tube fromWorker");
+
+    data->pidLeft = fork();
+    myassert(data->pidLeft != -1, "duplication worker");
+
+    if(data->pidLeft == 0){ //partie fils
+        close(toSon[1]);
+        close(fromSon[0]);
+
+        //transfo param exec -> stirng
+        char strToSon[16];
+        char strFromSon[16];
+        char strToM[16];
+        char strElt[32];
+
+        snprintf(strToSon, sizeof(strToSon), "%d", toSon[0]); 
+        snprintf(strFromSon, sizeof(strFromSon), "%d", fromSon[1]); 
+        snprintf(strToM, sizeof(strToM), "%d", data->fdToMaster); 
+        snprintf(strElt, sizeof(strElt), "%a", elt); //cf createFirstWorker master.c
+
+        ret = execl("./worker", "./worker", strElt, strToSon, strFromSon, strToM, NULL);
+        myassert(ret != -1, "exec worker left son");
+    }
+    else{ //partie pere
+        close(toSon[0]);
+        close(fromSon[1]);
+
+        data->fdToLeft = toSon[1];
+        data->fdFromLeft = fromSon[0];
+    }
+}
+
+void createRightSon(Data *data, float elt){
+    int ret;
+    int toSon[2];
+    int fromSon[2];
+
+    //verif que fils droit n'exite pas deja
+    myassert(data->pidRight == -1, "test existence fils droit");
+
+    //creation des tubes
+    ret = pipe(toSon);
+    myassert(ret != -1, "creation tube toWorker");
+    ret = pipe(fromSon);
+    myassert(ret != -1, "creation tube fromWorker");
+
+    data->pidRight = fork();
+    myassert(data->pidRight != -1, "duplication worker");
+
+    if(data->pidRight == 0){ //partie fils
+        close(toSon[1]);
+        close(fromSon[0]);
+
+        //transfo param exec -> stirng
+        char strToSon[16];
+        char strFromSon[16];
+        char strToM[16];
+        char strElt[32];
+
+        snprintf(strToSon, sizeof(strToSon), "%d", toSon[0]); 
+        snprintf(strFromSon, sizeof(strFromSon), "%d", fromSon[1]); 
+        snprintf(strToM, sizeof(strToM), "%d", data->fdToMaster); 
+        snprintf(strElt, sizeof(strElt), "%a", elt); //cf createFirstWorker master.c
+
+        ret = execl("./worker", "./worker", strElt, strToSon, strFromSon, strToM, NULL);
+        myassert(ret != -1, "exec worker right son");
+    }
+    else{ //partie pere
+        close(toSon[0]);
+        close(fromSon[1]);
+
+        data->fdToRight = toSon[1];
+        data->fdFromRight = fromSon[0];
+    }
+}
+
+
 
 /************************************************************************
  * Stop 
@@ -293,28 +382,62 @@ static void insertAction(Data *data)
     // - si élément courant == élément à tester
     //       . incrémenter la cardinalité courante
     //       . envoyer au master l'accusé de réception (cf. master_worker.h)
+    if(elem == data->elt){
+        data->card++;
+        orderRet = MW_ANSWER_INSERT;
+
+        ret = write(data->fdToMaster, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write ret insert");
+    }
     // - sinon si (elt à tester < elt courant) et (pas de fils gauche)
     //       . créer un worker à gauche avec l'élément reçu du client
     //       . note : c'est ce worker qui enverra l'accusé de réception au master
+    else if (elem < data->elt && data->pidLeft == -1){
+        orderRet = MW_ANSWER_INSERT;
+        printf("print %d\n", data->pidLeft);
+        createLeftSon(data, elem);
+
+        ret = write(data->fdToMaster, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write ret insert created left son");
+    }
     // - sinon si (elt à tester > elt courant) et (pas de fils droit)
     //       . créer un worker à droite avec l'élément reçu du client
     //       . note : c'est ce worker qui enverra l'accusé de réception au master
+    else if (elem > data->elt && data->pidRight == -1){
+        orderRet = MW_ANSWER_INSERT;
+        printf("print %d\n", data->pidRight);
+        createRightSon(data, elem);
+
+        ret = write(data->fdToMaster, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write ret insert created right son");
+    }
     // - sinon si (elt à insérer < elt courant)
     //       . envoyer au worker gauche ordre insert (cf. master_worker.h)
     //       . envoyer au worker gauche élément à insérer
     //       . note : c'est un des descendants qui enverra l'accusé de réception au master
+    else if (elem < data->elt){
+        orderRet = MW_ORDER_INSERT;
+
+        ret = write(data->fdToLeft, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write insert order to left son");
+
+        ret = write(data->fdToLeft, &elem, sizeof(float));
+        myassert(ret == sizeof(float), "write insert elem to left son");
+    }
     // - sinon (donc elt à insérer > elt courant)
     //       . envoyer au worker droit ordre insert (cf. master_worker.h)
     //       . envoyer au worker droit élément à insérer
     //       . note : c'est un des descendants qui enverra l'accusé de réception au master
+    else if (elem > data->elt){
+        orderRet = MW_ORDER_INSERT;
 
-    if(elem == data->elt)
-        data->card++;
+        ret = write(data->fdToRight, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write insert order to right son");
 
-    orderRet = MW_ANSWER_INSERT;
+        ret = write(data->fdToRight, &elem, sizeof(float));
+        myassert(ret == sizeof(float), "write insert elem to right son");
+    }
 
-    ret = write(data->fdToMaster, &orderRet, sizeof(int));
-    myassert(ret == sizeof(int), "write ret insert");
     //END TODO
 }
 
@@ -332,13 +455,31 @@ static void printAction(Data *data)
     // - si le fils gauche existe
     //       . envoyer ordre print (cf. master_worker.h)
     //       . recevoir accusé de réception (cf. master_worker.h)
+    if(data->pidLeft != -1){
+        orderRet = MW_ORDER_PRINT;
+        ret = write(data->fdToLeft, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write order print to left son");
+
+        ret = read(data->fdFromLeft, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "read print anwser left son");
+    }
+
     // - afficher l'élément courant avec sa cardinalité
-    printf("%g %d\n", data->elt, data->card);
+    printf(" %g (%d) \n", data->elt, data->card);
+
     // - si le fils droit existe
     //       . envoyer ordre print (cf. master_worker.h)
     //       . recevoir accusé de réception (cf. master_worker.h)
-    // - envoyer l'accusé de réception au père (cf. master_worker.h)
+    if(data->pidLeft != -1){
+        orderRet = MW_ORDER_PRINT;
+        ret = write(data->fdToRight, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write order print to right son");
 
+        ret = read(data->fdFromRight, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "read print anwser right son");
+    }
+    // - envoyer l'accusé de réception au père (cf. master_worker.h)
+    
     orderRet = MW_ANSWER_PRINT;
 
     ret = write(data->fdOut, &orderRet, sizeof(int));
