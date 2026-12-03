@@ -90,8 +90,10 @@ void createLeftSon(Data *data, float elt){
     myassert(data->pidLeft != -1, "duplication worker");
 
     if(data->pidLeft == 0){ //partie fils
-        close(toSon[1]);
-        close(fromSon[0]);
+        ret = close(toSon[1]);
+        myassert(ret != -1, "close toSon[1]");
+        ret = close(fromSon[0]);
+        myassert(ret != -1, "close fromSon[0]");
 
         //transfo param exec -> stirng
         char strToSon[16];
@@ -108,8 +110,10 @@ void createLeftSon(Data *data, float elt){
         myassert(ret != -1, "exec worker left son");
     }
     else{ //partie pere
-        close(toSon[0]);
-        close(fromSon[1]);
+        ret = close(toSon[0]);
+        myassert(ret != -1, "close toSon[0]");
+        ret = close(fromSon[1]);
+        myassert(ret != -1, "close fromSon[1]");
 
         data->fdToLeft = toSon[1];
         data->fdFromLeft = fromSon[0];
@@ -134,8 +138,10 @@ void createRightSon(Data *data, float elt){
     myassert(data->pidRight != -1, "duplication worker");
 
     if(data->pidRight == 0){ //partie fils
-        close(toSon[1]);
-        close(fromSon[0]);
+        ret = close(toSon[1]);
+        myassert(ret != -1, "close toSon[1]");
+        ret = close(fromSon[0]);
+        myassert(ret != -1, "close fromSon[0]");
 
         //transfo param exec -> stirng
         char strToSon[16];
@@ -152,8 +158,10 @@ void createRightSon(Data *data, float elt){
         myassert(ret != -1, "exec worker right son");
     }
     else{ //partie pere
-        close(toSon[0]);
-        close(fromSon[1]);
+        ret = close(toSon[0]);
+        myassert(ret != -1, "close toSon[0]");
+        ret = close(fromSon[1]);
+        myassert(ret != -1, "close fromSon[1]");
 
         data->fdToRight = toSon[1];
         data->fdFromRight = fromSon[0];

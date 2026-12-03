@@ -127,9 +127,12 @@ void createFirstWorker(Data *data, float val){
 
     if (data->firstWorkerPid == 0){ //on intercepte immediatement le fils
         //fermeture des extremités inutiles
-        close(toFW[1]);
-        close(fromFW[0]);
-        close(fromW[0]);
+        ret = close(toFW[1]);
+        myassert(ret != -1, "close toFW[1]");
+        ret = close(fromFW[0]);
+        myassert(ret != -1, "close fromFW[0]");
+        ret = close(fromW[0]);
+        myassert(ret != -1, "close fromW[0]");
 
         //transformation int -> str pour passer a exec
         char strToFW[16]; //16 octets = taille d'un int en memoire
@@ -149,9 +152,12 @@ void createFirstWorker(Data *data, float val){
     }
     else{ //partie master
         //fermeture extremités inutiles
-        close(toFW[0]);
-        close(fromFW[1]);
-        close(fromW[1]);
+        ret = close(toFW[0]);
+        myassert(ret != -1, "close toFW[0]");
+        ret = close(fromFW[1]);
+        myassert(ret != -1, "close fromFW[1]");
+        ret = close(fromW[1]);
+        myassert(ret != -1, "close fromW[1]");
 
         //stockages des extremités utiles
         data->fdToFirstWorker = toFW[1];
