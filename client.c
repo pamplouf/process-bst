@@ -356,7 +356,7 @@ void sendData(const Data *data)
             myassert(ret == sizeof(int), "write nb elem insert");
             
             for(int i=0; i<data->nb; i++){
-                randomFloat = ut_getAleaFloat(data->min, data->max, 0); // [min,max[, sans décimale
+                randomFloat = ut_getAleaFloat(data->min, data->max, 3); // [min,max[, avec 3 decimales (arbitraire)
 
                 ret = write(data->fdToMaster, &randomFloat, sizeof(float));
                 myassert(ret == sizeof(float), "write rand elem insert");

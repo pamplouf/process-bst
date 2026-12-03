@@ -137,6 +137,7 @@ void createFirstWorker(Data *data, float val){
         char strFromW[16];
         char strVal[32]; //32 octets = taille d'un float en memoire
 
+        printf("DEBUG avant snprintf : val = %.6f (taille buffer = %zu)\n", val, sizeof(strVal));
         snprintf(strToFW, sizeof(strToFW), "%d", toFW[0]);
         snprintf(strFromFW, sizeof(strFromFW), "%d", fromFW[1]); 
         snprintf(strFromW, sizeof(strFromW), "%d", fromW[1]); 

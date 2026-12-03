@@ -210,19 +210,65 @@ static void howManyAction(Data *data)
 
     //TODO
     int ret, orderRet;
-    int elems, distinctElems;
+    int elems, distinctElems, tmp;
 
-    elems = distinctElems = 0;
+    elems = distinctElems = tmp = 0;
     // - traiter les cas où les fils n'existent pas
-    orderRet = MW_ANSWER_INSERT;
-    elems = data->elt;
-    distinctElems = data->card;
     // - pour chaque fils
     //       . envoyer ordre howmany (cf. master_worker.h)
     //       . recevoir accusé de réception (cf. master_worker.h)
     //       . recevoir deux résultats (nb elts, nb elts distincts) venant du fils
+    if(data->pidLeft != -1){
+        orderRet = MW_ORDER_HOW_MANY;
+
+        ret = write(data->fdToLeft, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write order how many to left son");
+
+        ret = read(data->fdFromLeft , &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "read ret order howmany from left son");
+        myassert(orderRet == MW_ANSWER_HOW_MANY, "check ret order from left son is correct anwser");
+
+        ret = read(data->fdFromLeft, &tmp, sizeof(int));
+        myassert(ret == sizeof(int), "write elems");
+
+        elems += tmp;
+
+        ret = read(data->fdFromLeft, &tmp, sizeof(int));
+        myassert(ret == sizeof(int), "write distinctElemes");
+
+        distinctElems += tmp;
+    }
+
+    if(data->pidRight != -1){
+        orderRet = MW_ORDER_HOW_MANY;
+
+        ret = write(data->fdToRight, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write order how many to right son");
+
+        ret = read(data->fdFromRight , &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "read ret order howmany from right son");
+        myassert(orderRet == MW_ANSWER_HOW_MANY, "check ret order from right son is correct anwser");
+
+        ret = read(data->fdFromRight, &tmp, sizeof(int));
+        myassert(ret == sizeof(int), "write elems");
+
+        elems += tmp;
+
+        ret = read(data->fdFromRight, &tmp, sizeof(int));
+        myassert(ret == sizeof(int), "write distinctElemes");
+
+        distinctElems += tmp;
+    }
+
+
+
     // - envoyer l'accusé de réception au père (cf. master_worker.h)
     // - envoyer les résultats (les cumuls des deux quantités + la valeur locale) au père
+
+    elems += data->card;
+    distinctElems += 1;
+    orderRet = MW_ANSWER_HOW_MANY;
+
     ret = write(data->fdOut, &orderRet, sizeof(int));
     myassert(ret == sizeof(int), "write ret how many");
     ret = write(data->fdOut, &elems, sizeof(int));
@@ -262,7 +308,7 @@ static void minimumAction(Data *data)
         orderRet = MW_ORDER_MINIMUM;
 
         ret = write(data->fdToLeft, &orderRet, sizeof(int));
-        myassert(ret == sizeof(int), "write minimum");
+        myassert(ret == sizeof(int), "ret minimum");
     }
     //END TODO
 }
@@ -280,19 +326,19 @@ static void maximumAction(Data *data)
     int ret, orderRet;
     // cf. explications pour le minimum
         if(data->pidRight == -1){
-        orderRet = MW_ANSWER_MINIMUM;
+        orderRet = MW_ANSWER_MAXIMUM;
 
         ret = write(data->fdToMaster, &orderRet, sizeof(int));
-        myassert(ret == sizeof(int), "write ret minimum");
+        myassert(ret == sizeof(int), "write ret maximum");
 
         ret = write(data->fdToMaster, &data->elt, sizeof(float));
-        myassert(ret == sizeof(float), "write minimum");
+        myassert(ret == sizeof(float), "write maximum");
     }
     else{
-        orderRet = MW_ORDER_MINIMUM;
+        orderRet = MW_ORDER_MAXIMUM;
 
         ret = write(data->fdToRight, &orderRet, sizeof(int));
-        myassert(ret == sizeof(int), "write minimum");
+        myassert(ret == sizeof(int), "write maximum");
     }
     //END TODO
 }
@@ -317,20 +363,6 @@ static void existAction(Data *data)
     // - si élément courant == élément à tester
     //       . envoyer au master l'accusé de réception de réussite (cf. master_worker.h)
     //       . envoyer cardinalité de l'élément courant au master
-    // - sinon si (elt à tester < elt courant) et (pas de fils gauche)
-    //       . envoyer au master l'accusé de réception d'échec (cf. master_worker.h)
-    // - sinon si (elt à tester > elt courant) et (pas de fils droit)
-    //       . envoyer au master l'accusé de réception d'échec (cf. master_worker.h)
-    // - sinon si (elt à tester < elt courant)
-    //       . envoyer au worker gauche ordre exist (cf. master_worker.h)
-    //       . envoyer au worker gauche élément à tester
-    //       . note : c'est un des descendants qui enverra le résultat au master
-    // - sinon (donc elt à tester > elt courant)
-    //       . envoyer au worker droit ordre exist (cf. master_worker.h)
-    //       . envoyer au worker droit élément à tester
-    //       . note : c'est un des descendants qui enverra le résultat au master
-
-    //un seul worker donc on verifie que la valeur de celui-ci
     if(elem == data->elt){
         orderRet = MW_ANSWER_EXIST_YES;
         occ = data->card;
@@ -340,12 +372,42 @@ static void existAction(Data *data)
         ret = write(data->fdToMaster, &occ, sizeof(int));
         myassert(ret == sizeof(int), "write occ exists");
     }
-    else{
+    // - sinon si (elt à tester < elt courant) et (pas de fils gauche)
+    //       . envoyer au master l'accusé de réception d'échec (cf. master_worker.h)
+    // - sinon si (elt à tester > elt courant) et (pas de fils droit)
+    //       . envoyer au master l'accusé de réception d'échec (cf. master_worker.h)
+    else if((elem < data->elt && data->pidLeft == -1)||(elem > data->elt && data->pidRight == -1)){
         orderRet = MW_ANSWER_EXIST_NO;
+
         ret = write(data->fdToMaster, &orderRet, sizeof(int));
         myassert(ret == sizeof(int), "write ret does not exist");
     }
+    // - sinon si (elt à tester < elt courant)
+    //       . envoyer au worker gauche ordre exist (cf. master_worker.h)
+    //       . envoyer au worker gauche élément à tester
+    //       . note : c'est un des descendants qui enverra le résultat au master
+    else if(elem < data->elt){
+        orderRet = MW_ORDER_EXIST;
 
+        ret = write(data->fdToLeft, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write order exist to left son");
+
+        ret = write(data->fdToLeft, &elem, sizeof(float));
+        myassert(ret == sizeof(float), "write elem exists to left son");
+    }
+    // - sinon (donc elt à tester > elt courant)
+    //       . envoyer au worker droit ordre exist (cf. master_worker.h)
+    //       . envoyer au worker droit élément à tester
+    //       . note : c'est un des descendants qui enverra le résultat au master
+    else{
+        orderRet = MW_ORDER_EXIST;
+
+        ret = write(data->fdToRight, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write order exist to right son");
+
+        ret = write(data->fdToRight, &elem, sizeof(float));
+        myassert(ret == sizeof(float), "write elem exists to right son");
+    }
     //END TODO
 }
 
@@ -360,18 +422,50 @@ static void sumAction(Data *data)
 
     //TODO
     int ret, orderRet;
-    float sum;
+    float sum, tmp;
 
-    orderRet = MW_ANSWER_SUM;
-    sum = 0;
+    sum = tmp = 0;
     // - traiter les cas où les fils n'existent pas
     // - pour chaque fils
     //       . envoyer ordre sum (cf. master_worker.h)
     //       . recevoir accusé de réception (cf. master_worker.h)
     //       . recevoir résultat (somme du fils) venant du fils
+    if(data->pidLeft != -1){
+        orderRet = MW_ORDER_SUM;
+
+        ret = write(data->fdToLeft, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write order sum to left son");
+
+        ret = read(data->fdFromLeft , &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "read ret order sum from left son");
+        myassert(orderRet == MW_ANSWER_SUM, "check ret order from left son is correct anwser");
+
+        ret = read(data->fdFromLeft , &tmp, sizeof(float));
+        myassert(ret == sizeof(float), "read ret sum value from left son");
+
+        sum += tmp;
+    }
+
+    if(data->pidRight != -1){
+        orderRet = MW_ORDER_SUM;
+
+        ret = write(data->fdToRight, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write order sum to right son");
+
+        ret = read(data->fdFromRight, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "read ret order sum from right son");
+        myassert(orderRet == MW_ANSWER_SUM, "check ret order from right son is correct anwser");
+
+        ret = read(data->fdFromRight, &tmp, sizeof(float));
+        myassert(ret == sizeof(float), "read ret sum value from right son");
+
+        sum += tmp;
+    }
     // - envoyer l'accusé de réception au père (cf. master_worker.h)
     // - envoyer le résultat (le cumul des deux quantités + la valeur locale) au père
-    sum += data->elt;
+
+    orderRet = MW_ANSWER_SUM;
+    sum += data->elt * data->card;
 
     ret = write(data->fdOut, &orderRet, sizeof(int));
     myassert(ret == sizeof(int), "write ret sum");
@@ -411,23 +505,13 @@ static void insertAction(Data *data)
     //       . créer un worker à gauche avec l'élément reçu du client
     //       . note : c'est ce worker qui enverra l'accusé de réception au master
     else if (elem < data->elt && data->pidLeft == -1){
-        orderRet = MW_ANSWER_INSERT;
-        printf("print %d\n", data->pidLeft);
         createLeftSon(data, elem);
-
-        ret = write(data->fdToMaster, &orderRet, sizeof(int));
-        myassert(ret == sizeof(int), "write ret insert created left son");
     }
     // - sinon si (elt à tester > elt courant) et (pas de fils droit)
     //       . créer un worker à droite avec l'élément reçu du client
     //       . note : c'est ce worker qui enverra l'accusé de réception au master
     else if (elem > data->elt && data->pidRight == -1){
-        orderRet = MW_ANSWER_INSERT;
-        printf("print %d\n", data->pidRight);
         createRightSon(data, elem);
-
-        ret = write(data->fdToMaster, &orderRet, sizeof(int));
-        myassert(ret == sizeof(int), "write ret insert created right son");
     }
     // - sinon si (elt à insérer < elt courant)
     //       . envoyer au worker gauche ordre insert (cf. master_worker.h)
@@ -483,12 +567,12 @@ static void printAction(Data *data)
     }
 
     // - afficher l'élément courant avec sa cardinalité
-    printf(" %g (%d) \n", data->elt, data->card);
+    printf("Element : %g, occurences : %d \n", data->elt, data->card);
 
     // - si le fils droit existe
     //       . envoyer ordre print (cf. master_worker.h)
     //       . recevoir accusé de réception (cf. master_worker.h)
-    if(data->pidLeft != -1){
+    if(data->pidRight != -1){
         orderRet = MW_ORDER_PRINT;
         ret = write(data->fdToRight, &orderRet, sizeof(int));
         myassert(ret == sizeof(int), "write order print to right son");
