@@ -246,15 +246,24 @@ static void minimumAction(Data *data)
     // - si le fils gauche n'existe pas (on est sur le minimum)
     //       . envoyer l'accusé de réception au master (cf. master_worker.h)
     //       . envoyer l'élément du worker courant au master
+    if(data->pidLeft == -1){
+        orderRet = MW_ANSWER_MINIMUM;
+
+        ret = write(data->fdToMaster, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write ret minimum");
+
+        ret = write(data->fdToMaster, &data->elt, sizeof(float));
+        myassert(ret == sizeof(float), "write minimum");
+    }
     // - sinon
     //       . envoyer au worker gauche ordre minimum (cf. master_worker.h)
     //       . note : c'est un des descendants qui enverra le résultat au master
-    orderRet = MW_ANSWER_MINIMUM;
+    else{
+        orderRet = MW_ORDER_MINIMUM;
 
-    ret = write(data->fdToMaster, &orderRet, sizeof(int));
-    myassert(ret == sizeof(int), "write ret minimum");
-    ret = write(data->fdToMaster, &data->elt, sizeof(float)); //seul elem car 1 worker donc minimum
-    myassert(ret == sizeof(float), "write minimum");
+        ret = write(data->fdToLeft, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write minimum");
+    }
     //END TODO
 }
 
@@ -270,12 +279,21 @@ static void maximumAction(Data *data)
     //TODO
     int ret, orderRet;
     // cf. explications pour le minimum
-    orderRet = MW_ANSWER_MAXIMUM;
+        if(data->pidRight == -1){
+        orderRet = MW_ANSWER_MINIMUM;
 
-    ret = write(data->fdToMaster, &orderRet, sizeof(int));
-    myassert(ret == sizeof(int), "write ret maximum");
-    ret = write(data->fdToMaster, &data->elt, sizeof(float)); //seul elem car 1 worker donc max
-    myassert(ret == sizeof(float), "write maximum");
+        ret = write(data->fdToMaster, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write ret minimum");
+
+        ret = write(data->fdToMaster, &data->elt, sizeof(float));
+        myassert(ret == sizeof(float), "write minimum");
+    }
+    else{
+        orderRet = MW_ORDER_MINIMUM;
+
+        ret = write(data->fdToRight, &orderRet, sizeof(int));
+        myassert(ret == sizeof(int), "write minimum");
+    }
     //END TODO
 }
 
