@@ -82,12 +82,30 @@ void stopAction(Data *data)
     myassert(data != NULL, "il faut l'environnement d'exécution");
 
     //TODO
+    int ret, retOrder;
+    int sonCpt;
     // - traiter les cas où les fils n'existent pas
     // - envoyer au worker gauche ordre de fin (cf. master_worker.h)
     // - envoyer au worker droit ordre de fin (cf. master_worker.h)
     // - attendre la fin des deux fils
 
-    //rien car 1 worker pr l'instant
+    sonCpt = 0;
+    retOrder = MW_ORDER_STOP;
+
+    if(data->pidLeft != -1){
+        ret = write(data->fdToLeft, &retOrder, sizeof(int));
+        myassert(ret == sizeof(int), "send order stop left son");
+        sonCpt++;
+    }
+    
+    if(data->pidRight != -1){
+        ret = write(data->fdToRight, &retOrder, sizeof(int));
+        myassert(ret == sizeof(int), "send order stop right son");
+        sonCpt++;
+    }
+
+    for(int i=0; i<sonCpt; i++)
+        wait(NULL);
     
     //END TODO
 }
